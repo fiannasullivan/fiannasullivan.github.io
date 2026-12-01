@@ -971,7 +971,7 @@
       </details>
       <div class="flex items-center justify-between border-t border-primary-foreground/15 px-4 py-2.5 text-xs">${
         state.episodeListened ? `<span class="flex items-center gap-1.5 text-brass">${icon("check", "size-3.5")}Episode listened</span>`
-          : `<span id="ep-pct" class="text-primary-foreground/70">${Math.round(pct)}% listened</span><button type="button" data-action="listened" class="underline underline-offset-2 hover:text-brass">I've listened</button>`
+          : `<span id="ep-pct" class="text-primary-foreground/70">${Math.round(pct)}% listened</span>`
       }</div>
     </section>`;
   }
