@@ -1017,8 +1017,8 @@
             <p class="font-serif text-2xl leading-snug text-balance">Listen for how she thinks, not what she knows.</p>
             <p class="text-sm leading-relaxed text-muted-foreground">About ${Math.round(EPISODE_LENGTH / 60)} minutes. No notes or prep needed — the psychologist will ask what stayed with you.</p>
           </div>
-          ${button({ size: "lg", className: "h-11 w-full max-w-xs gap-2 rounded-full", attrs: `data-action="goto" data-step="psychologist"${state.episodeListened ? "" : " disabled"}`, content: "Continue to first interview" + icon("arrow-right", "size-4") })}
-          ${!state.episodeListened ? `<p class="-mt-2 text-xs text-muted-foreground">Unlocks after listening (${fmt(EPISODE_LENGTH)})</p>` : ""}
+          ${button({ size: "lg", className: cx("h-11 w-full max-w-xs gap-2 rounded-full", state.episodeListened && "csg-cta"), attrs: `data-action="goto" data-step="psychologist"${state.episodeListened ? "" : " disabled"}`, content: "Continue to first interview" + icon("arrow-right", "size-4") })}
+          ${!state.episodeListened ? button({ variant: "outline", size: "lg", className: "-mt-1 h-11 w-full max-w-xs gap-2 rounded-full", attrs: 'data-action="listened" style="border:1.5px solid var(--csg-navy, #221f3b)"', content: icon("check", "size-4") + "I’ve already listened" }) : ""}
           <div class="w-full max-w-md overflow-hidden rounded-2xl text-left shadow-lg">${safe("podcast player", podcastPlayer)}</div>
           <div class="w-full max-w-md rounded-xl border bg-card/70 p-4 text-left">
             <p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("ear", "size-3.5 text-brass")}Listen for what you share</p>
@@ -1145,7 +1145,7 @@
   // "Join video call" stays greyed out until the booked time (or the prototype's "Skip to time")
   const callIsOpen = (kind) => {
     const b = state.booking[kind];
-    if (b.skipped) return true;
+    if (b.skipped || b.confirmed) return true; // prototype: testers can join right after booking
     try { return Date.now() >= bookedStart(kind).getTime(); } catch (e) { return false; }
   };
 
@@ -1218,8 +1218,8 @@
           </div>
           <div>
             <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">${icon("calendar-check", "size-4")}Booked for ${esc(prettyDay(state.booking[kind].date))} · ${state.booking[kind].time} CT</p>
-            <p class="mt-2 font-serif text-3xl">${callIsOpen(kind) ? `It’s time. ${esc(cfg.remote.name)} is ready when you are.` : `You’re booked with ${esc(cfg.remote.name)}.`}</p>
-            <p class="mt-2 text-sm text-muted-foreground">${callIsOpen(kind) ? "Join whenever you’re ready." : `The call opens at ${state.booking[kind].time} on ${esc(prettyDay(state.booking[kind].date))}. We’ll email a reminder the day before.`}</p>
+            <p class="mt-2 font-serif text-3xl">You’re booked with ${esc(cfg.remote.name)}.</p>
+            <p class="mt-2 text-sm text-muted-foreground">${callIsOpen(kind) ? "In the real Katalyzr, this opens at your booked time." : `The call opens at ${state.booking[kind].time} on ${esc(prettyDay(state.booking[kind].date))}. We’ll email a reminder the day before.`}</p>
           </div>
           <div class="flex items-center gap-3">
             ${button({ size: "lg", className: cx("h-12 gap-2 rounded-full px-6 text-base", callIsOpen(kind) && "csg-cta"), attrs: `data-action="join"${callIsOpen(kind) ? "" : ' disabled title="Opens at your booked time"'}`, content: icon(callIsOpen(kind) ? "video" : "lock", "size-4") + "Join video call" })}
