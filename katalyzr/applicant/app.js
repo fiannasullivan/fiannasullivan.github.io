@@ -75,7 +75,7 @@
   const DEMO_ACCOUNT = { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true };
   // The signed-in tester (Jordan, the demo applicant, if nobody is signed in)
   function me() { return ACC.find(state.account.username) || ACC.find(ACC.DEMO) || DEMO_ACCOUNT; }
-  const myFirstName = () => firstName(me().name) || "there";
+  const myFirstName = () => firstName(me().name) || firstName(state.applicant && state.applicant.name) || ""; // testers' logins carry no name
   // A tester's card starts with just their name. Jordan's demo card starts blank, as before.
   const freshCard = (acc) => (acc.demo ? { ...EMPTY_APPLICANT } : { ...EMPTY_APPLICANT, name: acc.name });
   // "Fill with sample" and skipping ahead: Jordan gets his sample card; testers keep their own name and get an initials photo
@@ -164,7 +164,7 @@
   const clearTimers = () => { timers.forEach((t) => clearInterval(t)); timers = []; };
 
   /* ---------- Saving progress (so a refresh doesn't send you back to the start) ---------- */
-  // Prototype: progress is kept in this browser's sessionStorage, separately for each tester.
+  // Prototype: progress is kept in this browser's localStorage (ACC.STORE), separately for each tester.
   // The card itself is shared with the homepage (KatalyzrAccounts.readCard / writeCard).
   // A real build would save both to the account.
   const SAVE_BASE = "katalyzr-invite-v1";
@@ -196,14 +196,14 @@
       brief: { approved: state.brief.approved, note: state.brief.note, noteSent: state.brief.noteSent },
       callEnded: state.call.ended, episodeTime: state.player.time,
     };
-    try { sessionStorage.setItem(saveKey(), JSON.stringify(data)); } catch (e) { /* storage unavailable */ }
+    try { ACC.STORE.setItem(saveKey(), JSON.stringify(data)); } catch (e) { /* storage unavailable */ }
   }
   // Loads the signed-in tester's card and progress. Returns true if they had saved progress.
   function loadProgress() {
     const saved = ACC.readCard(me().username);
     state.applicant = saved ? cleanApplicant(saved) : freshCard(me());
     let d;
-    try { d = JSON.parse(sessionStorage.getItem(saveKey())); } catch (e) { d = null; }
+    try { d = JSON.parse(ACC.STORE.getItem(saveKey())); } catch (e) { d = null; }
     if (!d || typeof d !== "object") return false;
     try {
       if (STEPS.includes(d.step)) state.step = d.step;
@@ -232,7 +232,7 @@
     }
     return true;
   }
-  function clearProgress() { try { sessionStorage.removeItem(saveKey()); } catch (e) { /* storage unavailable */ } }
+  function clearProgress() { try { ACC.STORE.removeItem(saveKey()); } catch (e) { /* storage unavailable */ } }
 
   function goTo(step) {
     const idx = STEPS.indexOf(step);
@@ -665,7 +665,7 @@
     return `<div class="grid grid-cols-[1.1fr_1fr] items-center gap-16 py-6">
       <section aria-labelledby="welcome-heading">
         <p class="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("mail-open", "size-4")}A personal invitation</p>
-        <h1 id="welcome-heading" class="font-serif text-7xl leading-[1] text-balance">${esc(myFirstName())}, someone wants to <em class="text-primary">meet you</em>.</h1>
+        <h1 id="welcome-heading" class="font-serif text-7xl leading-[1] text-balance">${myFirstName() ? esc(myFirstName()) + ", someone" : "Someone"} wants to <em class="text-primary">meet you</em>.</h1>
         <div class="mt-8 max-w-xl space-y-4 text-lg leading-relaxed text-pretty">
           <p>We came across your work on LinkedIn and kept coming back to it. Katalyzr is invite-only: we introduce a very small number of people to hiring managers who share how they see the world.</p>
           <p class="text-muted-foreground">There are no application forms and no interview gauntlet. Just two conversations.</p>
@@ -705,7 +705,7 @@
       ${iconTile("circle-check", "size-16")}
       <p class="mt-6 mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">Invitation declined</p>
       <h1 class="font-serif text-5xl leading-[1.05] text-balance">You’ve opted out.</h1>
-      <p class="mt-4 text-base leading-relaxed text-muted-foreground text-pretty">Thanks for letting us know, ${esc(myFirstName())}. We won’t contact you about Katalyzr again, and your details won’t be shared with any hiring manager. We’ll also remove the LinkedIn profile details we used to invite you.</p>
+      <p class="mt-4 text-base leading-relaxed text-muted-foreground text-pretty">Thanks for letting us know${myFirstName() ? ", " + esc(myFirstName()) : ""}. We won’t contact you about Katalyzr again, and your details won’t be shared with any hiring manager. We’ll also remove the LinkedIn profile details we used to invite you.</p>
       <p class="mt-3 text-sm text-muted-foreground">Questions? Reach out to Culminate Strategy Group any time.</p>
       <div class="mt-8 flex items-center gap-4">
         ${button({ variant: "outline", className: "h-11 gap-2 rounded-full px-5", attrs: 'data-action="undo-optout"', content: icon("rotate-ccw", "size-4") + "Changed your mind? Undo" })}

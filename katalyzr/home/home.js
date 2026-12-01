@@ -108,7 +108,7 @@
   }
 
   /* ---------- Saving (so a refresh keeps your place) ---------- */
-  // Prototype: kept in this browser's sessionStorage. A real build would save to the account.
+  // Prototype: kept in this browser's localStorage, per tester. A real build would save to the account.
   // Everything is kept separately for each tester. The card is shared with the Applicant Prototype.
   const VIEW_KEY = ACC ? ACC.key("katalyzr-home-view-v1", ACCOUNT.username) : "katalyzr-home-view-v1"; // which page you're on, open rows, settings, edit draft
   const str = (v) => (typeof v === "string" ? v : v == null ? "" : String(v));
@@ -125,8 +125,8 @@
       mindset: str(c.mindset), linkedinUrl: str(c.linkedinUrl),
     };
   }
-  function readJSON(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch (e) { return null; } }
-  function writeJSON(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+  function readJSON(key) { try { return JSON.parse((ACC ? ACC.STORE : sessionStorage).getItem(key)); } catch (e) { return null; } }
+  function writeJSON(key, value) { try { (ACC ? ACC.STORE : sessionStorage).setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
   // The tester's card from the prototype. Nothing saved yet: Jordan gets his sample card, testers start with their name.
   function loadCard() {
     const saved = ACC ? ACC.readCard(ACCOUNT.username) : null;
@@ -281,7 +281,7 @@
       <div><p class="k-tile-title">${title}</p><p class="k-tile-sub">${sub}</p></div>
       <p class="k-tile-meta">${meta}${icon("arrow-right", "k-tile-arrow size-4")}</p></button>`;
     return `<div class="k-greeting"><p class="k-eyebrow" style="justify-content:center">${icon("sparkles")}${INTRODUCED ? "You’ve been introduced" : "Your introduction is in progress"}</p>
-        <h1>Welcome back, ${esc(first(me().name))}.</h1></div>
+        <h1>Welcome back${first(me().name) ? ", " + esc(first(me().name)) : ""}.</h1></div>
       <div class="k-tiles">
         ${tile("matches", "heart", "Your Matches", `Your current match is ${esc(other.name)}${other.company ? `, ${esc(other.company)}` : ""}.`, "See why you were matched", state.settings.keepHistory ? `1 current · ${PAST_MATCHES.length} past` : "1 current")}
         ${INTRODUCED

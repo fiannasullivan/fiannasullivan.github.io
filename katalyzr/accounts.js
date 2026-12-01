@@ -7,15 +7,19 @@
 (function () {
   "use strict";
 
-  // Every new tab starts Katalyzr from the beginning, so each tester gets a fresh start. Progress is kept in
-  // sessionStorage: it survives a refresh, but is gone once the tab is closed. Older versions saved to
-  // localStorage, so clear anything they left behind on this browser.
-  try { Object.keys(localStorage).filter((k) => k.startsWith("katalyzr")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* storage unavailable */ }
+  // Progress is kept in this browser's localStorage, separately for each login: it survives a refresh, a closed
+  // tab and a new tab, until that tester signs out and restarts. Each tester gets a fresh start by using their own login.
+  const STORE = (() => { try { const t = "katalyzr-test"; localStorage.setItem(t, "1"); localStorage.removeItem(t); return localStorage; } catch (e) { return STORE; } })();
 
   const ACCOUNTS = [
     // The original demo applicant. demo: true keeps Jordan's sample card, photo and sample LinkedIn profile.
     { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true, salt: "1d9702723b18bc32", hash: "97d49adf08dc93b5cbdcfa6ebd728c7a0a68132867338205997208d1248e3fff" },
     { username: "fianna.sullivan", name: "Fianna Sullivan", code: "KTZ-0418", salt: "54d08a0388c34ca8", hash: "20a789a2c728c9d9b30f00f9445276c8d90783932e43cc48d6604144470643d2" },
+    // HW7 testers: anonymous, no names. Two logins each (the second is a fresh start if they opt out in Task 1).
+    { username: "guest.101", name: "", code: "KTZ-0501", salt: "1999d5249c974fc4", hash: "f9bcd839ceba14f8a98b6427672d3a199d473a55765ce514e24c4e6afbddfbeb" },
+    { username: "guest.102", name: "", code: "KTZ-0502", salt: "848727b8d52e403e", hash: "1106ba77147c88116e76b193702be1bce7cbad33e2baf6cdba647840ef18a55e" },
+    { username: "guest.201", name: "", code: "KTZ-0503", salt: "3747962ca40fbec3", hash: "035014e5b91dce1c8fb67fe05590370b4e964b16b9233ee948b238c40318c457" },
+    { username: "guest.202", name: "", code: "KTZ-0504", salt: "b8ae0c71db2d0304", hash: "2a271fa5c2a39f5a47bfe75e75a97228744d2081d4b8a42bf206baf4ea35ef61" },
   ];
   const DEMO = "jordan.ellis";
   const SESSION_KEY = "katalyzr-session-v1";
@@ -37,23 +41,23 @@
 
   // Who is signed in on this browser (shared by the prototype and the homepage)
   function session() {
-    try { const s = JSON.parse(sessionStorage.getItem(SESSION_KEY)); return s ? find(s.username) : null; } catch (e) { return null; }
+    try { const s = JSON.parse(STORE.getItem(SESSION_KEY)); return s ? find(s.username) : null; } catch (e) { return null; }
   }
-  function signIn(username) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ username: norm(username), at: Date.now() })); } catch (e) { /* storage unavailable */ } }
-  function signOut() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ } }
+  function signIn(username) { try { STORE.setItem(SESSION_KEY, JSON.stringify({ username: norm(username), at: Date.now() })); } catch (e) { /* storage unavailable */ } }
+  function signOut() { try { STORE.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ } }
 
   // Every saved thing is kept per person, so testers sharing a computer don't see each other's cards
   const key = (base, username) => base + ":" + norm(username);
   const CARD_KEY = "katalyzr-card-v1"; // the applicant's card, shared by the prototype and the homepage
   function readCard(username) {
-    try { const d = JSON.parse(sessionStorage.getItem(key(CARD_KEY, username))); return d && typeof d === "object" && d.card ? d.card : null; } catch (e) { return null; }
+    try { const d = JSON.parse(STORE.getItem(key(CARD_KEY, username))); return d && typeof d === "object" && d.card ? d.card : null; } catch (e) { return null; }
   }
   function writeCard(username, card) {
-    const save = (c) => sessionStorage.setItem(key(CARD_KEY, username), JSON.stringify({ card: c, savedAt: Date.now() }));
+    const save = (c) => STORE.setItem(key(CARD_KEY, username), JSON.stringify({ card: c, savedAt: Date.now() }));
     try { save(card); return true; }
     catch (e) { try { save({ ...card, photo: null }); } catch (e2) { /* storage unavailable */ } return false; } // too big: drop the uploaded photo
   }
-  function clearCard(username) { try { sessionStorage.removeItem(key(CARD_KEY, username)); } catch (e) { /* storage unavailable */ } }
+  function clearCard(username) { try { STORE.removeItem(key(CARD_KEY, username)); } catch (e) { /* storage unavailable */ } }
 
   // A simple initials portrait, used when a tester skips ahead without uploading a photo
   function initialsPhoto(name) {
@@ -62,5 +66,5 @@
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
 
-  window.KatalyzrAccounts = { ACCOUNTS, DEMO, find, check, session, signIn, signOut, key, readCard, writeCard, clearCard, initialsPhoto };
+  window.KatalyzrAccounts = { ACCOUNTS, DEMO, find, check, session, signIn, signOut, key, STORE, readCard, writeCard, clearCard, initialsPhoto };
 })();

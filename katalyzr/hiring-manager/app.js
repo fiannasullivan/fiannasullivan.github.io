@@ -8,10 +8,7 @@
 (function () {
   "use strict";
 
-  // Every new tab starts Katalyzr from the beginning, so each tester gets a fresh start. Progress is kept in
-  // sessionStorage: it survives a refresh, but is gone once the tab is closed. Older versions saved to
-  // localStorage, so clear anything they left behind on this browser.
-  try { Object.keys(localStorage).filter((k) => k.startsWith("katalyzr")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* storage unavailable */ }
+  // Progress is kept in sessionStorage (survives a refresh). Applicant progress lives in localStorage and is left alone here.
 
   /* ---------- Data ---------- */
   const STEPS = ["welcome", "build", "role", "match", "brief", "interview", "decision", "complete"];
