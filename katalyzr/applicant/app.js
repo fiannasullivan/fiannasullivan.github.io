@@ -164,7 +164,7 @@
   const clearTimers = () => { timers.forEach((t) => clearInterval(t)); timers = []; };
 
   /* ---------- Saving progress (so a refresh doesn't send you back to the start) ---------- */
-  // Prototype: progress is kept in this browser's localStorage, separately for each tester.
+  // Prototype: progress is kept in this browser's sessionStorage, separately for each tester.
   // The card itself is shared with the homepage (KatalyzrAccounts.readCard / writeCard).
   // A real build would save both to the account.
   const SAVE_BASE = "katalyzr-invite-v1";
@@ -196,14 +196,14 @@
       brief: { approved: state.brief.approved, note: state.brief.note, noteSent: state.brief.noteSent },
       callEnded: state.call.ended, episodeTime: state.player.time,
     };
-    try { localStorage.setItem(saveKey(), JSON.stringify(data)); } catch (e) { /* storage unavailable */ }
+    try { sessionStorage.setItem(saveKey(), JSON.stringify(data)); } catch (e) { /* storage unavailable */ }
   }
   // Loads the signed-in tester's card and progress. Returns true if they had saved progress.
   function loadProgress() {
     const saved = ACC.readCard(me().username);
     state.applicant = saved ? cleanApplicant(saved) : freshCard(me());
     let d;
-    try { d = JSON.parse(localStorage.getItem(saveKey())); } catch (e) { d = null; }
+    try { d = JSON.parse(sessionStorage.getItem(saveKey())); } catch (e) { d = null; }
     if (!d || typeof d !== "object") return false;
     try {
       if (STEPS.includes(d.step)) state.step = d.step;
@@ -232,7 +232,7 @@
     }
     return true;
   }
-  function clearProgress() { try { localStorage.removeItem(saveKey()); } catch (e) { /* storage unavailable */ } }
+  function clearProgress() { try { sessionStorage.removeItem(saveKey()); } catch (e) { /* storage unavailable */ } }
 
   function goTo(step) {
     const idx = STEPS.indexOf(step);
@@ -572,8 +572,8 @@
   // If someone signed in on the other prototype's page with a login for this one, pick it up
   function takeHandoff() {
     try {
-      const h = JSON.parse(localStorage.getItem(HANDOFF_KEY));
-      localStorage.removeItem(HANDOFF_KEY);
+      const h = JSON.parse(sessionStorage.getItem(HANDOFF_KEY));
+      sessionStorage.removeItem(HANDOFF_KEY);
       if (h && h.role === THIS_ROLE && Date.now() - h.at < 120000 && ACC.find(h.username)) {
         state.account = { ...blankAccount(), signedIn: true, username: ACC.find(h.username).username };
         ACC.signIn(state.account.username);
@@ -636,7 +636,7 @@
     // A hiring manager's login: send them to the hiring manager prototype, already signed in
     const login = findLogin(acc);
     if (login) {
-      try { localStorage.setItem(HANDOFF_KEY, JSON.stringify({ username: acc.username.trim().toLowerCase(), role: login.role, at: Date.now() })); } catch (e) { /* storage unavailable */ }
+      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ username: acc.username.trim().toLowerCase(), role: login.role, at: Date.now() })); } catch (e) { /* storage unavailable */ }
       acc.password = "";
       location.href = login.url;
       return;

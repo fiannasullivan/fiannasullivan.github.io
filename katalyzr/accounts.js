@@ -7,6 +7,11 @@
 (function () {
   "use strict";
 
+  // Every new tab starts Katalyzr from the beginning, so each tester gets a fresh start. Progress is kept in
+  // sessionStorage: it survives a refresh, but is gone once the tab is closed. Older versions saved to
+  // localStorage, so clear anything they left behind on this browser.
+  try { Object.keys(localStorage).filter((k) => k.startsWith("katalyzr")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* storage unavailable */ }
+
   const ACCOUNTS = [
     // The original demo applicant. demo: true keeps Jordan's sample card, photo and sample LinkedIn profile.
     { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true, salt: "1d9702723b18bc32", hash: "97d49adf08dc93b5cbdcfa6ebd728c7a0a68132867338205997208d1248e3fff" },
@@ -32,23 +37,23 @@
 
   // Who is signed in on this browser (shared by the prototype and the homepage)
   function session() {
-    try { const s = JSON.parse(localStorage.getItem(SESSION_KEY)); return s ? find(s.username) : null; } catch (e) { return null; }
+    try { const s = JSON.parse(sessionStorage.getItem(SESSION_KEY)); return s ? find(s.username) : null; } catch (e) { return null; }
   }
-  function signIn(username) { try { localStorage.setItem(SESSION_KEY, JSON.stringify({ username: norm(username), at: Date.now() })); } catch (e) { /* storage unavailable */ } }
-  function signOut() { try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ } }
+  function signIn(username) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ username: norm(username), at: Date.now() })); } catch (e) { /* storage unavailable */ } }
+  function signOut() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ } }
 
   // Every saved thing is kept per person, so testers sharing a computer don't see each other's cards
   const key = (base, username) => base + ":" + norm(username);
   const CARD_KEY = "katalyzr-card-v1"; // the applicant's card, shared by the prototype and the homepage
   function readCard(username) {
-    try { const d = JSON.parse(localStorage.getItem(key(CARD_KEY, username))); return d && typeof d === "object" && d.card ? d.card : null; } catch (e) { return null; }
+    try { const d = JSON.parse(sessionStorage.getItem(key(CARD_KEY, username))); return d && typeof d === "object" && d.card ? d.card : null; } catch (e) { return null; }
   }
   function writeCard(username, card) {
-    const save = (c) => localStorage.setItem(key(CARD_KEY, username), JSON.stringify({ card: c, savedAt: Date.now() }));
+    const save = (c) => sessionStorage.setItem(key(CARD_KEY, username), JSON.stringify({ card: c, savedAt: Date.now() }));
     try { save(card); return true; }
     catch (e) { try { save({ ...card, photo: null }); } catch (e2) { /* storage unavailable */ } return false; } // too big: drop the uploaded photo
   }
-  function clearCard(username) { try { localStorage.removeItem(key(CARD_KEY, username)); } catch (e) { /* storage unavailable */ } }
+  function clearCard(username) { try { sessionStorage.removeItem(key(CARD_KEY, username)); } catch (e) { /* storage unavailable */ } }
 
   // A simple initials portrait, used when a tester skips ahead without uploading a photo
   function initialsPhoto(name) {

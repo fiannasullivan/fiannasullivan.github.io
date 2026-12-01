@@ -8,6 +8,11 @@
 (function () {
   "use strict";
 
+  // Every new tab starts Katalyzr from the beginning, so each tester gets a fresh start. Progress is kept in
+  // sessionStorage: it survives a refresh, but is gone once the tab is closed. Older versions saved to
+  // localStorage, so clear anything they left behind on this browser.
+  try { Object.keys(localStorage).filter((k) => k.startsWith("katalyzr")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* storage unavailable */ }
+
   /* ---------- Data ---------- */
   const STEPS = ["welcome", "build", "role", "match", "brief", "interview", "decision", "complete"];
   const STEP_LABELS = {
@@ -168,7 +173,7 @@
   const clearTimers = () => { timers.forEach((t) => clearInterval(t)); timers = []; };
 
   /* ---------- Saving progress (so a refresh doesn't send you back to the start) ---------- */
-  // Prototype: progress is kept in this browser's localStorage. A real build would save it to the account.
+  // Prototype: progress is kept in this browser's sessionStorage. A real build would save it to the account.
   const SAVE_KEY = "katalyzr-manager-v1";
   const str = (v) => (typeof v === "string" ? v : v == null ? "" : String(v));
   const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()) : []);
@@ -198,15 +203,15 @@
       intro: state.intro, passed: state.passed, briefRead: state.briefRead, decision: state.decision,
       account: { signedIn: state.account.signedIn, username: state.account.username }, // never the password
     };
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); }
+    try { sessionStorage.setItem(SAVE_KEY, JSON.stringify(data)); }
     catch (e) {
       // Storage full (usually a big uploaded photo): save everything except the photo
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...data, card: { ...data.card, photo: null } })); } catch (e2) { /* storage unavailable */ }
+      try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ ...data, card: { ...data.card, photo: null } })); } catch (e2) { /* storage unavailable */ }
     }
   }
   function loadProgress() {
     let d;
-    try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { d = null; }
+    try { d = JSON.parse(sessionStorage.getItem(SAVE_KEY)); } catch (e) { d = null; }
     if (!d || typeof d !== "object") return;
     try {
       if (STEPS.includes(d.step)) state.step = d.step;
@@ -230,7 +235,7 @@
       console.warn("Katalyzr: couldn't restore saved progress, starting fresh.", e);
     }
   }
-  function clearProgress() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage unavailable */ } }
+  function clearProgress() { try { sessionStorage.removeItem(SAVE_KEY); } catch (e) { /* storage unavailable */ } }
 
   function goTo(step) {
     const idx = STEPS.indexOf(step);
@@ -568,8 +573,8 @@
   // If someone signed in on the other prototype's page with a login for this one, pick it up
   function takeHandoff() {
     try {
-      const h = JSON.parse(localStorage.getItem(HANDOFF_KEY));
-      localStorage.removeItem(HANDOFF_KEY);
+      const h = JSON.parse(sessionStorage.getItem(HANDOFF_KEY));
+      sessionStorage.removeItem(HANDOFF_KEY);
       if (h && h.role === THIS_ROLE && Date.now() - h.at < 120000) {
         state.account = { ...freshAccount(), signedIn: true, username: str(h.username) };
         state.step = "welcome";
@@ -629,7 +634,7 @@
     // An applicant's login: send them to the applicant prototype, already signed in
     const login = findLogin(acc);
     if (login.role !== THIS_ROLE) {
-      try { localStorage.setItem(HANDOFF_KEY, JSON.stringify({ username: acc.username.trim().toLowerCase(), role: login.role, at: Date.now() })); } catch (e) { /* storage unavailable */ }
+      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ username: acc.username.trim().toLowerCase(), role: login.role, at: Date.now() })); } catch (e) { /* storage unavailable */ }
       acc.password = "";
       location.href = login.url;
       return;
