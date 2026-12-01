@@ -15,11 +15,11 @@
     // The original demo applicant. demo: true keeps Jordan's sample card, photo and sample LinkedIn profile.
     { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true, salt: "1d9702723b18bc32", hash: "97d49adf08dc93b5cbdcfa6ebd728c7a0a68132867338205997208d1248e3fff" },
     { username: "fianna.sullivan", name: "Fianna Sullivan", code: "KTZ-0418", salt: "54d08a0388c34ca8", hash: "20a789a2c728c9d9b30f00f9445276c8d90783932e43cc48d6604144470643d2" },
-    // HW7 testers: anonymous, no names. Two logins each (the second is a fresh start if they opt out in Task 1).
-    { username: "guest.101", name: "", code: "KTZ-0501", salt: "1999d5249c974fc4", hash: "f9bcd839ceba14f8a98b6427672d3a199d473a55765ce514e24c4e6afbddfbeb" },
-    { username: "guest.102", name: "", code: "KTZ-0502", salt: "848727b8d52e403e", hash: "1106ba77147c88116e76b193702be1bce7cbad33e2baf6cdba647840ef18a55e" },
-    { username: "guest.201", name: "", code: "KTZ-0503", salt: "3747962ca40fbec3", hash: "035014e5b91dce1c8fb67fe05590370b4e964b16b9233ee948b238c40318c457" },
-    { username: "guest.202", name: "", code: "KTZ-0504", salt: "b8ae0c71db2d0304", hash: "2a271fa5c2a39f5a47bfe75e75a97228744d2081d4b8a42bf206baf4ea35ef61" },
+    // HW7 testers: anonymous, no names. tester: true hides the prototype shortcuts (fill buttons, step menu). Two logins each (the second is a fresh start if they opt out in Task 1).
+    { username: "guest.101", tester: true, name: "", code: "KTZ-0501", salt: "1999d5249c974fc4", hash: "f9bcd839ceba14f8a98b6427672d3a199d473a55765ce514e24c4e6afbddfbeb" },
+    { username: "guest.102", tester: true, name: "", code: "KTZ-0502", salt: "848727b8d52e403e", hash: "1106ba77147c88116e76b193702be1bce7cbad33e2baf6cdba647840ef18a55e" },
+    { username: "guest.201", tester: true, name: "", code: "KTZ-0503", salt: "3747962ca40fbec3", hash: "035014e5b91dce1c8fb67fe05590370b4e964b16b9233ee948b238c40318c457" },
+    { username: "guest.202", tester: true, name: "", code: "KTZ-0504", salt: "b8ae0c71db2d0304", hash: "2a271fa5c2a39f5a47bfe75e75a97228744d2081d4b8a42bf206baf4ea35ef61" },
   ];
   const DEMO = "jordan.ellis";
   const SESSION_KEY = "katalyzr-session-v1";

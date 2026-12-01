@@ -74,6 +74,8 @@
   const LI = window.KatalyzrLinkedIn || null; // reads LinkedIn's "Save to PDF" (katalyzr/linkedin-pdf.js)
   const DEMO_ACCOUNT = { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true };
   // The signed-in tester (Jordan, the demo applicant, if nobody is signed in)
+  const SHOW_DEMO_FILL = new URLSearchParams(location.search).has("demo"); // ?demo=1 shows "Fill as Jordan" on sign-in
+  const isTester = () => !!me().tester; // HW7 tester logins: no prototype shortcuts
   function me() { return ACC.find(state.account.username) || ACC.find(ACC.DEMO) || DEMO_ACCOUNT; }
   const myFirstName = () => firstName(me().name) || firstName(state.applicant && state.applicant.name) || ""; // testers' logins carry no name
   // A tester's card starts with just their name. Jordan's demo card starts blank, as before.
@@ -532,11 +534,11 @@
         <div class="flex items-center gap-4">
           <span class="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">${icon("lock", "size-3")}${onAccount ? "Invite only" : "Private invitation · " + esc(me().code || "")}</span>
           ${onAccount ? "" : `<button type="button" data-action="sign-out" class="flex items-center gap-1.5 text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground" title="Signed in as ${esc(me().username)}">${icon("log-out", "size-3.5")}Sign out</button>`}
-          <label class="flex items-center gap-2 text-xs text-muted-foreground"><span>Applicant prototype</span>
+          ${!onAccount && isTester() ? "" : `<label class="flex items-center gap-2 text-xs text-muted-foreground"><span>Applicant prototype</span>
             <select id="step-select" class="rounded-md border bg-card px-2 py-1 text-xs text-foreground">${
               `<option value="account"${onAccount ? " selected" : ""}>Sign in</option>` +
               STEPS.map((s, i) => `<option value="${s}"${!onAccount && s === state.step ? " selected" : ""}>${i}. ${esc(STEP_LABELS[s])}</option>`).join("")
-            }</select></label>
+            }</select></label>`}
         </div></div></header>
       <main class="flex flex-1 flex-col"><div class="${cx("mx-auto w-full max-w-7xl flex-1 px-8 py-10", anim("animate-in fade-in duration-500"))}">
         ${prev ? `<button type="button" data-action="goto" data-step="${prev}" class="group mb-6 inline-flex items-center gap-2 rounded-full border-2 border-primary/50 bg-card px-4 py-2 text-sm font-medium text-primary shadow-sm transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">${icon("arrow-left", "size-4 transition-transform group-hover:-translate-x-0.5")}Back to ${esc(STEP_LABELS[prev])}</button>` : ""}
@@ -619,7 +621,7 @@
         <button type="submit" data-slot="button"${acc.checking ? " disabled" : ""} class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta mt-2 h-12 w-full gap-2 rounded-full text-base"))}">${acc.checking ? "Signing in…" : "Sign in" + icon("arrow-right", "size-4")}</button>
         <p class="text-center text-xs text-muted-foreground">Can’t find your invitation email? Contact Culminate Strategy Group.</p>
         <!-- Prototype only: fills Jordan's demo login from the invitation email. Remove for the final app. -->
-        <button type="button" data-action="acc-fill" class="k-proto-skip self-center">${icon("sparkles", "size-3.5")}Prototype only · Fill as Jordan</button>
+        ${SHOW_DEMO_FILL ? `<button type="button" data-action="acc-fill" class="k-proto-skip self-center">${icon("sparkles", "size-3.5")}Prototype only · Fill as Jordan</button>` : ""}
       </form>
     </div>`;
   }
@@ -852,7 +854,7 @@
       <div class="flex items-end justify-between">
         ${pageHeading({ eyebrow: "Step 1 · Build your card", title: "This is how you’ll be introduced.", description: "Your card is what your match sees first. Keep it honest and specific — it updates as you type." })}
         <div class="mb-8 flex items-center gap-3">
-          ${button({ variant: "outline", className: "gap-2 rounded-full", attrs: 'data-action="fill-sample"', content: icon("sparkles", "size-4") + "Fill with sample" })}
+          ${isTester() ? "" : button({ variant: "outline", className: "gap-2 rounded-full", attrs: 'data-action="fill-sample"', content: icon("sparkles", "size-4") + "Fill with sample" })}
           ${button({ size: "lg", className: "csg-cta gap-2 rounded-full px-4", attrs: 'data-action="modal" data-modal="linkedin"', content: icon("linkedin", "size-4") + "Fill from LinkedIn" })}
         </div>
       </div>
