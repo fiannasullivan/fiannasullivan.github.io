@@ -418,7 +418,7 @@
           ${section("Experience", "briefcase", `
             <div class="k-exp-grid">
               ${field("Years", "e-years", `<input id="e-years" data-field="experienceYears" type="number" min="0" max="60" inputmode="numeric" class="${cx(INPUT, err(!String(d.experienceYears).trim()) && INVALID)}" value="${esc(d.experienceYears)}">`)}
-              ${field("In one sentence, what have you built?", "e-exp", `<input id="e-exp" data-field="experience" maxlength="140" class="${cx(INPUT, err(!d.experience.trim()) && INVALID)}" value="${esc(d.experience)}">`)}
+              ${field("In one sentence, what are you proudest of in your work?", "e-exp", `<input id="e-exp" data-field="experience" maxlength="140" class="${cx(INPUT, err(!d.experience.trim()) && INVALID)}" value="${esc(d.experience)}">`)}
             </div>
             ${chipPicker("tech", g.tech)}${chipPicker("personal", g.personal)}`)}
           ${section("How you work", "compass", chipPicker("values", g.values) + chipPicker("workingStyle", g.workingStyle) + chipPicker("personality", g.personality))}

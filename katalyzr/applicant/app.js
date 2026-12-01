@@ -756,7 +756,7 @@
         ${li.error ? `<div class="k-error-box mt-5" role="alert">${icon("circle-help", "size-5")}<div><p class="text-sm">${esc(li.error)}</p></div></div>` : ""}
         <div class="mt-6 grid grid-cols-2 gap-4">
           <div class="rounded-xl border bg-card/70 p-4"><p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("check", "size-3.5 text-primary")}We’ll fill in</p>
-            <ul class="flex flex-col gap-1 text-sm"><li>Your name</li><li>Current role (or your last one)</li><li>Years worked, from your job dates</li><li>What you’ve built, from your About</li><li>Your top skills</li></ul></div>
+            <ul class="flex flex-col gap-1 text-sm"><li>Your name</li><li>Current role (or your last one)</li><li>Years worked, from your job dates</li><li>What you’re proudest of, from your About</li><li>Your top skills</li></ul></div>
           <div class="rounded-xl border bg-card/70 p-4"><p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("user-round", "size-3.5 text-brass")}You’ll add</p>
             <ul class="flex flex-col gap-1 text-sm"><li>A photo (it isn’t in the PDF)</li><li>Values</li><li>Working style</li><li>Personality</li><li>Mindset</li></ul></div>
         </div>
@@ -885,7 +885,7 @@
           ${section("Experience", `
             <div class="grid grid-cols-[120px_minmax(0,1fr)] gap-4">
               ${field("Years", "f-years", `<input id="f-years" data-field="experienceYears" type="number" min="0" max="60" inputmode="numeric" class="${cx(INPUT, err(!a.experienceYears.trim()) && INVALID)}" value="${esc(a.experienceYears)}">`)}
-              ${field("In one sentence, what have you built?", "f-exp", `<input id="f-exp" data-field="experience" maxlength="140" class="${cx(INPUT, err(!a.experience.trim()) && INVALID)}" value="${esc(a.experience)}">`)}
+              ${field("In one sentence, what are you proudest of in your work?", "f-exp", `<input id="f-exp" data-field="experience" maxlength="140" class="${cx(INPUT, err(!a.experience.trim()) && INVALID)}" value="${esc(a.experience)}">`)}
             </div>
             ${picker("tech")}${picker("personal")}`, "briefcase-business")}
           ${section("How you work", picker("values") + picker("workingStyle") + picker("personality"), "compass")}
@@ -1412,7 +1412,7 @@
       const sm = SAMPLE_APPLICANT;
       if (!li.url.trim()) li.url = "https://www.linkedin.com/in/jordan-ellis";
       state.applicant = cleanApplicant({ ...state.applicant, photo: sm.photo, name: sm.name, role: sm.role, experienceYears: sm.experienceYears, experience: sm.experience, skills: [...sm.skills], linkedinUrl: li.url });
-      li.result = { filled: ["Photo", "Name", "Current role", "Years worked", "What you’ve built", `Skills (${sm.skills.length})`], missing: [], notes: [] };
+      li.result = { filled: ["Photo", "Name", "Current role", "Years worked", "What you’re proudest of", `Skills (${sm.skills.length})`], missing: [], notes: [] };
       li.status = "idle"; li.imported = true; state.modal = null; state.showErrors = false;
       render();
     }, 1200);

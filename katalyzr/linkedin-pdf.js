@@ -214,8 +214,8 @@
     else missing.push("Years worked");
 
     const built = firstSentence(profile.summary) || firstSentence(latest && latest.description) || "";
-    if (built) { patch.experience = built; filled.push(profile.summary ? "What you’ve built (from your About)" : "What you’ve built (from your latest role)"); }
-    else missing.push("What you’ve built");
+    if (built) { patch.experience = built; filled.push(profile.summary ? "What you’re proudest of (from your About)" : "What you’re proudest of (from your latest role)"); }
+    else missing.push("What you’re proudest of");
 
     const tech = [], personal = [];
     for (const raw of profile.topSkills || []) {
