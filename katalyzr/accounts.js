@@ -20,6 +20,8 @@
     { username: "guest.102", tester: true, name: "", code: "KTZ-0502", salt: "848727b8d52e403e", hash: "1106ba77147c88116e76b193702be1bce7cbad33e2baf6cdba647840ef18a55e" },
     { username: "guest.201", tester: true, name: "", code: "KTZ-0503", salt: "3747962ca40fbec3", hash: "035014e5b91dce1c8fb67fe05590370b4e964b16b9233ee948b238c40318c457" },
     { username: "guest.202", tester: true, name: "", code: "KTZ-0504", salt: "b8ae0c71db2d0304", hash: "2a271fa5c2a39f5a47bfe75e75a97228744d2081d4b8a42bf206baf4ea35ef61" },
+    { username: "guest.301", tester: true, name: "", code: "KTZ-0505", salt: "b6ca79b071a25b91", hash: "8ad7f0d0e91951703f6685afda11b74b6d762362fdf7dd4a46f43c108b3c3ebb" },
+    { username: "guest.302", tester: true, name: "", code: "KTZ-0506", salt: "08eb38031f96bb4d", hash: "383a42608124b3edba5ffb2f5f70a6927ace5394e90304671ff6e448887c1e39" },
   ];
   const DEMO = "jordan.ellis";
   const SESSION_KEY = "katalyzr-session-v1";
