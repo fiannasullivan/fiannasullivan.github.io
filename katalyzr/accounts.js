@@ -9,7 +9,7 @@
 
   // Progress is kept in this browser's localStorage, separately for each login: it survives a refresh, a closed
   // tab and a new tab, until that tester signs out and restarts. Each tester gets a fresh start by using their own login.
-  const STORE = (() => { try { const t = "katalyzr-test"; localStorage.setItem(t, "1"); localStorage.removeItem(t); return localStorage; } catch (e) { return STORE; } })();
+  const STORE = (() => { try { const t = "katalyzr-test"; localStorage.setItem(t, "1"); localStorage.removeItem(t); return localStorage; } catch (e) { return sessionStorage; } })();
 
   const ACCOUNTS = [
     // The original demo applicant. demo: true keeps Jordan's sample card, photo and sample LinkedIn profile.
@@ -25,6 +25,10 @@
   ];
   const DEMO = "jordan.ellis";
   const SESSION_KEY = "katalyzr-session-v1";
+  // Who is signed in lives in sessionStorage: it survives a refresh, but closing the tab or browser signs out,
+  // so the site always reopens on the sign-in screen. Progress (STORE) stays saved for each login.
+  const SIGNIN = (() => { try { sessionStorage.setItem("katalyzr-test", "1"); sessionStorage.removeItem("katalyzr-test"); return sessionStorage; } catch (e) { return STORE; } })();
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* clears sign-ins saved by the earlier version */ }
 
   const norm = (u) => String(u || "").trim().toLowerCase();
   function find(username) { return ACCOUNTS.find((a) => a.username === norm(username)) || null; }
@@ -43,10 +47,10 @@
 
   // Who is signed in on this browser (shared by the prototype and the homepage)
   function session() {
-    try { const s = JSON.parse(STORE.getItem(SESSION_KEY)); return s ? find(s.username) : null; } catch (e) { return null; }
+    try { const s = JSON.parse(SIGNIN.getItem(SESSION_KEY)); return s ? find(s.username) : null; } catch (e) { return null; }
   }
-  function signIn(username) { try { STORE.setItem(SESSION_KEY, JSON.stringify({ username: norm(username), at: Date.now() })); } catch (e) { /* storage unavailable */ } }
-  function signOut() { try { STORE.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ } }
+  function signIn(username) { try { SIGNIN.setItem(SESSION_KEY, JSON.stringify({ username: norm(username), at: Date.now() })); } catch (e) { /* storage unavailable */ } }
+  function signOut() { try { SIGNIN.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ } }
 
   // Every saved thing is kept per person, so testers sharing a computer don't see each other's cards
   const key = (base, username) => base + ":" + norm(username);
