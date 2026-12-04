@@ -56,15 +56,15 @@
     { start: 2640, label: "A written-decision culture" },
     { start: 3180, label: "What she looks for in a partner" },
   ];
-  const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Data analysis", "Fundraising", "Engineering leadership", "Brand"];
-  const PERSONAL_SKILLS = ["Team building", "Negotiation"];
+  const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Marketing strategy", "Brand", "Content and campaigns", "Sales", "Partnerships", "Customer research", "Design", "Data analysis", "Project management", "Finance", "Fundraising", "People and HR", "Engineering leadership"];
+  const PERSONAL_SKILLS = ["Team building", "Communication", "Mentoring", "Storytelling", "Negotiation", "Conflict resolution", "Decision-making", "Adaptability", "Public speaking", "Empathy"];
   const VALUES = ["Candor", "Ownership", "Curiosity", "Craft", "Long-term thinking", "Generosity", "Speed", "Humility"];
   const WORKING_STYLES = ["Async-first", "Written decisions", "Deep work blocks", "High autonomy", "Highly collaborative", "In-person energy"];
   const PERSONALITIES = ["Direct", "Warm", "Calm under pressure", "Curious", "Playful", "Restless", "Reflective"];
   const HOW_IT_WORKS = [
-    { title: "Build your card", body: "Tell us how you think and work. Not a résumé.", icon: "profile-card" },
-    { title: "Meet your match", body: "One hiring manager at a time, chosen by hand for shared mindset.", icon: "hiring-manager" },
-    { title: "Two conversations", body: "First a psychologist, so you walk in already understood. Then the hiring manager. That’s it.", icon: "messages-square" },
+    { title: "Tell us how you work", body: "Then the work is done. That’s it.", icon: "profile-card" },
+    { title: "Meet your match", body: "One hiring manager at a time, picked by a person because you think alike.", icon: "hiring-manager" },
+    { title: "Two conversations", body: "A relaxed 30-minute chat with Marcus, who helps put how you think into words. Then the hiring manager.", icon: "messages-square" },
   ];
   const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 
@@ -90,7 +90,7 @@
       callTitle: "Katalyzr · Psychologist interview",
       remote: { name: PSYCH.name, title: PSYCH.title, photo: PSYCH.photo },
       caption: "“So — what was the first thing you thought when Elena talked about calm being a competitive advantage?”",
-      agenda: ["What stayed with you from the episode", "How you make decisions under pressure", "What you need from a partner"],
+      agenda: ["What stayed with you from the episode", "How you make decisions under pressure", "What you need from a manager like Elena"],
       next: "hiring-manager",
     },
     "hiring-manager": {
@@ -154,7 +154,7 @@
     account: blankAccount(),
     player: { time: 0, playing: false, speed: 1, chaptersOpen: false },
     call: { joined: false, ended: false, seconds: 0, mic: true, cam: true, captions: true },
-    brief: { approved: false, editing: false, note: "", noteSent: false }, // step 5: the Mindset brief the applicant approves
+    brief: { approved: false, editing: false, note: "", noteSent: false, ready: false }, // step 5: the Mindset brief the applicant approves
   };
   function blankAccount() { return { signedIn: false, username: "", password: "", confirm: "", show: false, errors: {}, checking: false }; }
   function freshLinkedIn() { return { url: "", status: "idle", error: "", imported: false, result: null }; }
@@ -195,7 +195,7 @@
       step: state.step, episodeListened: state.episodeListened, flipped: state.flipped,
       linkedin: { url: state.linkedin.url, imported: state.linkedin.imported, result: state.linkedin.result },
       booking: state.booking, optedOut: state.optedOut, optOutReason: state.optOutReason,
-      brief: { approved: state.brief.approved, note: state.brief.note, noteSent: state.brief.noteSent },
+      brief: { approved: state.brief.approved, note: state.brief.note, noteSent: state.brief.noteSent, ready: state.brief.ready },
       callEnded: state.call.ended, episodeTime: state.player.time,
     };
     try { ACC.STORE.setItem(saveKey(), JSON.stringify(data)); } catch (e) { /* storage unavailable */ }
@@ -225,7 +225,7 @@
       }
       state.optedOut = d.optedOut === true;
       state.optOutReason = str(d.optOutReason);
-      if (d.brief && typeof d.brief === "object") state.brief = { approved: d.brief.approved === true, editing: false, note: str(d.brief.note), noteSent: d.brief.noteSent === true };
+      if (d.brief && typeof d.brief === "object") state.brief = { approved: d.brief.approved === true, editing: false, note: str(d.brief.note), noteSent: d.brief.noteSent === true, ready: d.brief.ready === true || d.brief.approved === true };
       state.call.ended = d.callEnded === true && state.step === "psychologist";
       const t = Number(d.episodeTime);
       if (state.step === "episode" && t > 0) state.player.time = Math.min(EPISODE_LENGTH, t);
@@ -259,7 +259,7 @@
   // Puts the invitation back at the start (keepCard: keep the tester's card, e.g. "Back to the first match")
   function freshJourney(keepCard) {
     state.step = "welcome"; state.flipped = false; state.optedOut = false; state.optOutReason = ""; state.episodeListened = false;
-    state.brief = { approved: false, editing: false, note: "", noteSent: false };
+    state.brief = { approved: false, editing: false, note: "", noteSent: false, ready: false };
     state.booking = freshBookings(); state.modal = null;
     if (!keepCard) { state.applicant = freshCard(me()); state.linkedin = freshLinkedIn(); }
   }
@@ -340,6 +340,10 @@
     "profile-card": '<path d="M4 6.375h13.5L22 10.875v4.75a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.25a2 2 0 0 1 2-2z"/><path d="M17.5 6.375v3a1.5 1.5 0 0 0 1.5 1.5h3"/><circle cx="12" cy="10.4" r="2.1"/><path d="M8.6 15.6a3.4 3.4 0 0 1 6.8 0"/>',
     "messages-square": '<path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/>',
     "mail-open": '<path d="M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0l8 6Z"/><path d="m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10"/>',
+    "file-text": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+    "notebook-pen": '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     "user-round": '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
     "briefcase-business": '<path d="M12 12h.01"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M22 13a18.15 18.15 0 0 1-20 0"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
     compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
@@ -592,9 +596,10 @@
     const step = (n, title, text) => `<li class="flex gap-4"><span class="k-step-n">${n}</span><div><p class="font-medium">${title}</p><p class="text-sm text-muted-foreground">${text}</p></div></li>`;
     return `<div class="grid grid-cols-[1.1fr_1fr] items-center gap-16 py-6">
       <section aria-labelledby="account-heading">
-        <p class="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("lock", "size-4")}Invite only</p>
+        <p class="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("handshake", "size-4")}From Culminate Strategy Group</p>
         <h1 id="account-heading" class="font-serif text-6xl leading-[1.05] text-balance">Welcome to Katalyzr.</h1>
-        <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground text-pretty">Katalyzr is private. Sign in with the username and password from your invitation email to see your personal invitation.</p>
+        <p class="mt-6 max-w-xl text-lg leading-relaxed text-pretty">Katalyzr is how Culminate Strategy Group introduces a few hand-picked people to hiring managers who think the way they do. You’re here because you were invited.</p>
+        <p class="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty">It’s invite only, so sign in with the username and password from your invitation email.</p>
         <ol class="mt-8 flex max-w-md flex-col gap-5">
           ${step(1, "Find your invitation email", "It’s from Culminate Strategy Group, and it explains who we are and why you’re hearing from us.")}
           ${step(2, "Sign in with the details it gave you", "Your username and password are in the email.")}
@@ -671,6 +676,7 @@
         <div class="mt-8 max-w-xl space-y-4 text-lg leading-relaxed text-pretty">
           <p>We came across your work on LinkedIn and kept coming back to it. Katalyzr is invite-only: we introduce a very small number of people to hiring managers who share how they see the world.</p>
           <p class="text-muted-foreground">There are no application forms and no interview gauntlet. Just two conversations.</p>
+          <p class="k-time-note">${icon("clock", "size-4")}<span>About 5 minutes for your card, one podcast episode (about an hour, whenever suits you), then two video calls of 30 and 45 minutes.</span></p>
         </div>
         <button type="button" data-action="modal" data-modal="how" class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("circle-help", "size-4")}How did you find me?</button>
         <div class="mt-8 flex items-center gap-3">
@@ -685,11 +691,11 @@
       <aside aria-label="How it works" class="flex flex-col gap-8">
         <div class="relative mx-auto h-72 w-full max-w-md" aria-hidden="true">
           <div class="absolute left-6 top-6 h-64 w-48 -rotate-6 rounded-2xl border bg-card p-4 shadow-lg">
-            <div class="h-28 rounded-lg bg-muted"></div><p class="mt-3 font-serif text-xl">You</p>
+            <div class="k-sil-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" class="k-silhouette" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></svg></div><p class="mt-3 font-serif text-xl">You</p>
             <div class="mt-2 flex gap-1.5"><span class="h-4 w-12 rounded-full bg-secondary"></span><span class="h-4 w-16 rounded-full bg-accent"></span></div>
           </div>
           <div class="absolute right-6 top-0 h-64 w-48 rotate-6 rounded-2xl border border-dashed border-brass bg-card/60 p-4 shadow-lg">
-            <div class="h-28 rounded-lg bg-accent/50"></div><p class="mt-3 font-serif text-xl text-muted-foreground">Your match</p>
+            <div class="k-sil-box is-match"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" class="k-silhouette" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></svg></div><p class="mt-3 font-serif text-xl text-muted-foreground">Your match</p>
             <div class="mt-2 flex gap-1.5"><span class="h-4 w-16 rounded-full bg-accent"></span><span class="h-4 w-10 rounded-full bg-secondary"></span></div>
           </div>
         </div>
@@ -723,13 +729,11 @@
       const item = (ic, title, text) => `<li class="flex gap-4">${iconTile(ic)}<div><p class="font-medium">${title}</p><p class="mt-1 text-sm leading-relaxed text-muted-foreground">${text}</p></div></li>`;
       body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">About your invitation</p>
         <h2 id="modal-title" class="font-serif text-3xl leading-tight">How did we find you?</h2>
-        <p class="mt-3 text-base leading-relaxed text-muted-foreground">A fair question — you never applied. Here’s exactly how it worked.</p>
+        <p class="mt-3 text-base leading-relaxed text-muted-foreground">A fair question, since you never applied.</p>
         <ol class="mt-6 flex flex-col gap-5">
-          ${item("shield-check", "Through LinkedIn’s official API", "Culminate Strategy Group finds people using LinkedIn’s approved APIs, within LinkedIn’s terms of service. We don’t scrape LinkedIn or buy contact lists.")}
-          ${item("eye", "Only your professional profile", "We looked at the professional details on your LinkedIn profile, like your current role, work history and skills. Nothing private: not your messages or your connections.")}
-          ${item("hiring-manager", "Chosen by a person, not an algorithm", "Someone at CSG read your profile alongside a hiring manager they’ve already interviewed on the Uncommon Operator podcast, and thought you two see work the same way.")}
-          ${item("sparkles", "Why so few invitations", "Katalyzr is invite-only. We introduce a very small number of people, so this isn’t a mass message — it was sent to you specifically.")}
-          ${item("circle-check", "Your choice, every step", "Nothing happens unless you accept. You can opt out now or at any point, and we’ll stop contacting you and remove the details we used.")}
+          ${item("shield-check", "From your public LinkedIn profile", "Through LinkedIn’s official tools. Only your professional details, never your messages or connections.")}
+          ${item("hiring-manager", "Picked by a person", "Someone at CSG thought you and a hiring manager from the Uncommon Operator podcast see work the same way.")}
+          ${item("circle-check", "Your choice, every step", "Opt out anytime and we’ll stop contacting you and delete what we used.")}
         </ol>
         <div class="mt-8 flex items-center justify-between border-t pt-5">
           <button type="button" data-action="modal" data-modal="optout" class="text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">I’d rather opt out</button>
@@ -771,14 +775,23 @@
         <h2 id="modal-title" class="font-serif text-3xl leading-tight">Why a psychologist first?</h2>
         <p class="mt-3 text-base leading-relaxed text-muted-foreground">It’s a fair question. Marcus isn’t a gatekeeper — here’s what he’s actually there for.</p>
         <ol class="mt-6 flex flex-col gap-5">
-          ${item("circle-check", "It’s not a test", "There’s no score and no pass or fail. You were already chosen — this conversation is about making the introduction go well.")}
-          ${item("shield-check", "He’s on your side", `Marcus works for the introduction, not for ${hm}. His job is to help you show up as yourself.`)}
-          ${item("brain", "He puts how you think into words", `A résumé shows what you’ve done, not how you think, and how you think is what ${hm} cares about most. Marcus helps translate it.`)}
-          ${item("messages-square", "Your first conversation with " + hm + " starts deeper", `Because Marcus already knows you both, you skip the screening questions and get straight to the real conversation.`)}
-          ${item("eye", "Private by default", `What you say stays between you and Marcus. The only thing ${hm} sees is a short Mindset brief that you read and approve first.`)}
+          ${item("brain", "He puts how you think into words", `A résumé shows what you’ve done. How you think is what ${hm} cares about most, and Marcus helps translate it.`)}
+          ${item("messages-square", "Your first conversation with " + hm + " starts deeper", "Marcus already knows you both, so you skip the screening questions.")}
+          ${item("circle-check", "It’s not a test", "No score, no pass or fail. You were already chosen.")}
+          ${item("shield-check", "He’s on your side", `He works for the introduction, not for ${hm}.`)}
+          ${item("eye", "Private by default", `${hm} only sees a short Mindset brief that you approve first.`)}
         </ol>
         <div class="mt-8 flex items-center justify-end border-t pt-5">
           ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="close-modal"', content: "Got it" })}
+        </div>`;
+    } else if (state.modal === "end-intro") {
+      const hm = firstName(MATCH.name);
+      body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">End this introduction</p>
+        <h2 id="modal-title" class="font-serif text-3xl leading-tight">Not the right fit?</h2>
+        <p class="mt-3 text-base leading-relaxed text-muted-foreground">That’s okay. We’ll let ${esc(hm)} know kindly, and Marcus stays around until you find the right match. Your card stays on your homepage.</p>
+        <div class="mt-8 flex items-center justify-end gap-3 border-t pt-5">
+          ${button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: 'data-action="close-modal"', content: "Keep going" })}
+          ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="end-intro"', content: icon("house", "size-4") + "End and go home" })}
         </div>`;
     } else if (state.modal === "optout") {
       const reasons = ["I’m not looking for a new role right now", "I don’t want to be contacted", "This isn’t the right fit for me", "Something else"];
@@ -799,12 +812,13 @@
 
   const INPUT = "w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-primary/15";
   const INVALID = "border-red-500 ring-2 ring-red-500";
-  function chipPicker({ key, label, hint, options, selected, max, invalid }) {
+  function chipPicker({ key, label, desc, hint, options, selected, max, invalid }) {
     const full = selected.length >= max;
     const all = [...options, ...selected.filter((s) => !options.includes(s))];
     const draft = state.chipDrafts[key] || "";
     return `<fieldset class="${cx(invalid && "rounded-lg outline-2 outline-offset-4 outline-red-500")}">
-      <div class="mb-2 flex items-baseline justify-between"><legend class="text-sm font-medium">${esc(label)}</legend><span class="text-xs text-muted-foreground">${selected.length}/${max} · ${esc(hint)}</span></div>
+      <div class="flex items-baseline justify-between"><legend class="text-sm font-medium">${esc(label)}</legend><span class="text-xs text-muted-foreground">${selected.length}/${max} · ${esc(hint)}</span></div>
+      ${desc ? `<p class="k-chip-desc">${esc(desc)}</p>` : ""}<div class="mb-2"></div>
       <div class="flex flex-wrap gap-2">
         ${all.map((o) => {
           const on = selected.includes(o);
@@ -824,11 +838,11 @@
     const isPersonal = (s) => PERSONAL_SKILLS.includes(s) || custom.includes(s);
     const personal = a.skills.filter(isPersonal), tech = a.skills.filter((s) => !isPersonal(s));
     return {
-      tech: { label: "Technical skills", hint: "up to 3", options: TECH_SKILLS, selected: tech, max: 3, invalid: a.skills.length < 2, set: (v) => updateApplicant({ skills: [...v, ...personal] }) },
-      personal: { label: "Personal skills", hint: "up to 3", options: PERSONAL_SKILLS, selected: personal, max: 3, invalid: a.skills.length < 2, set: (v) => updateApplicant({ skills: [...tech, ...v], customPersonalSkills: v.filter((s) => !PERSONAL_SKILLS.includes(s)) }) },
-      values: { label: "Values", hint: "pick at least 2", options: VALUES, selected: a.values, max: 4, invalid: a.values.length < 2, set: (v) => updateApplicant({ values: v }) },
-      workingStyle: { label: "Working style", hint: "up to 3", options: WORKING_STYLES, selected: a.workingStyle, max: 3, invalid: a.workingStyle.length === 0, set: (v) => updateApplicant({ workingStyle: v }) },
-      personality: { label: "Personality", hint: "pick 3–4", options: PERSONALITIES, selected: a.personality, max: 4, invalid: a.personality.length < 3, set: (v) => updateApplicant({ personality: v }) },
+      tech: { label: "Professional skills", desc: "What you’re known for at work.", hint: "up to 3", options: TECH_SKILLS, selected: tech, max: 3, invalid: a.skills.length < 2, set: (v) => updateApplicant({ skills: [...v, ...personal] }) },
+      personal: { label: "Personal skills", desc: "How you work with people.", hint: "up to 3", options: PERSONAL_SKILLS, selected: personal, max: 3, invalid: a.skills.length < 2, set: (v) => updateApplicant({ skills: [...tech, ...v], customPersonalSkills: v.filter((s) => !PERSONAL_SKILLS.includes(s)) }) },
+      values: { label: "Values", desc: "What matters most to you at work, in your own sense of the word.", hint: "pick at least 2", options: VALUES, selected: a.values, max: 4, invalid: a.values.length < 2, set: (v) => updateApplicant({ values: v }) },
+      workingStyle: { label: "Working style", desc: "How you like to get work done day to day.", hint: "up to 3", options: WORKING_STYLES, selected: a.workingStyle, max: 3, invalid: a.workingStyle.length === 0, set: (v) => updateApplicant({ workingStyle: v }) },
+      personality: { label: "Personality", desc: "How the people you work with would describe you.", hint: "pick 3–4", options: PERSONALITIES, selected: a.personality, max: 4, invalid: a.personality.length < 3, set: (v) => updateApplicant({ personality: v }) },
     };
   }
   // Shown on "Build your card" after filling from LinkedIn: what we filled, what we couldn't find, what's left
@@ -855,7 +869,6 @@
         ${pageHeading({ eyebrow: "Step 1 · Build your card", title: "This is how you’ll be introduced.", description: "Your card is what your match sees first. Keep it honest and specific — it updates as you type." })}
         <div class="mb-8 flex items-center gap-3">
           ${isTester() ? "" : button({ variant: "outline", className: "gap-2 rounded-full", attrs: 'data-action="fill-sample"', content: icon("sparkles", "size-4") + "Fill with sample" })}
-          ${button({ size: "lg", className: "csg-cta gap-2 rounded-full px-4", attrs: 'data-action="modal" data-modal="linkedin"', content: icon("linkedin", "size-4") + "Fill from LinkedIn" })}
         </div>
       </div>
       <div class="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-10">
@@ -868,7 +881,9 @@
           </div>
         </div>
         <form id="build-form" class="flex flex-col gap-8 rounded-2xl border bg-card p-8" novalidate>
-          ${state.linkedin.imported ? linkedInBanner() : ""}
+          <p class="k-only-form">${icon("clock", "size-4")}<span><strong>This card is the only thing you’ll fill out.</strong> It takes about 5 minutes. After this, we do the work.</span></p>
+          ${state.linkedin.imported ? linkedInBanner() : `<div class="k-li-start"><div><p class="font-medium">Save time: start from your LinkedIn profile</p><p class="text-sm text-muted-foreground">We’ll fill in your name, role, experience and top skills. You check the rest.</p></div>
+            ${button({ size: "lg", className: "csg-cta shrink-0 gap-2 rounded-full px-4", attrs: 'data-action="modal" data-modal="linkedin"', content: icon("linkedin", "size-4") + "Fill from LinkedIn" })}</div>`}
           ${section("The basics", `
             <div class="${cx("flex items-center gap-4 rounded-lg", err(!a.photo) && "outline-2 outline-offset-4 outline-red-500")}">
               ${avatar(a, "size-16 rounded-full")}
@@ -884,14 +899,14 @@
             </div>`, "user-round")}
           ${section("Experience", `
             <div class="grid grid-cols-[120px_minmax(0,1fr)] gap-4">
-              ${field("Years", "f-years", `<input id="f-years" data-field="experienceYears" type="number" min="0" max="60" inputmode="numeric" class="${cx(INPUT, err(!a.experienceYears.trim()) && INVALID)}" value="${esc(a.experienceYears)}">`)}
+              ${field("Years", "f-years", `<input id="f-years" data-field="experienceYears" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="${cx(INPUT, err(!a.experienceYears.trim()) && INVALID)}" value="${esc(a.experienceYears)}">`)}
               ${field("In one sentence, what are you proudest of in your work?", "f-exp", `<input id="f-exp" data-field="experience" maxlength="140" class="${cx(INPUT, err(!a.experience.trim()) && INVALID)}" value="${esc(a.experience)}">`)}
             </div>
             ${picker("tech")}${picker("personal")}`, "briefcase-business")}
           ${section("How you work", picker("values") + picker("workingStyle") + picker("personality"), "compass")}
           ${section("Mindset", field("The belief that drives how you work", "f-mindset", `<textarea id="f-mindset" data-field="mindset" rows="2" maxlength="100" class="${cx(INPUT, "resize-none font-serif text-lg italic", err(!a.mindset.trim()) && INVALID)}">${esc(a.mindset)}</textarea>`), "lightbulb")}
           <div class="flex items-center justify-between border-t pt-6">
-            <p class="text-sm text-muted-foreground">${ready ? "Your card is ready." : "Complete every section to find your match."}</p>
+            ${ready ? `<p class="flex items-center gap-2 text-sm font-medium text-primary">${icon("circle-check", "size-5")}That’s it, you’re done. No more forms.</p>` : `<p class="text-sm text-muted-foreground">Complete every section to find your match.</p>`}
             <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta h-11 gap-2 rounded-full px-5"))}">Find my match${icon("arrow-right", "size-4")}</button>
           </div>
         </form>
@@ -931,7 +946,7 @@
       ${pageHeading({ eyebrow: "Step 3 · Your match", title: `Meet <em class="text-primary">${esc(MATCH.name)}</em>.`, description: `${first} runs operations at ${MATCH.company}. Highlighted traits are the ones you share.` })}
       ${threeColumns(
         profileCard(state.applicant, { label: "You", highlight: c.highlight }),
-        connectionPanel(c, button({ size: "lg", className: "h-11 w-full gap-2 rounded-full", attrs: 'data-action="goto" data-step="episode"', content: `Listen to ${esc(first)}'s introduction` + icon("arrow-right", "size-4") })),
+        connectionPanel(c, button({ size: "lg", className: "h-11 w-full gap-2 rounded-full", attrs: 'data-action="goto" data-step="episode"', content: `Listen to ${esc(first)}'s introduction` + icon("arrow-right", "size-4") }) + `<p class="mt-3 text-xs leading-relaxed text-muted-foreground">Next, listen to ${esc(first)}’s episode. You’ll need to finish it before your first conversation.</p>`),
         profileCard(MATCH, {
           label: "Your match", highlight: c.highlight, className: anim("animate-in fade-in slide-in-from-right-8 duration-700"),
           footer: `<div class="flex items-center gap-3 border-t bg-secondary/50 px-5 py-3">${icon("headphones", "size-4 text-primary")}
@@ -1019,9 +1034,21 @@
             <p class="font-serif text-2xl leading-snug text-balance">Listen for how she thinks, not what she knows.</p>
             <p class="text-sm leading-relaxed text-muted-foreground">About ${Math.round(EPISODE_LENGTH / 60)} minutes. No notes or prep needed — the psychologist will ask what stayed with you.</p>
           </div>
+          ${!state.episodeListened ? `<p class="max-w-xs text-xs leading-relaxed text-muted-foreground">${icon("lock", "size-3")}<span style="margin-left:0.3rem">Listen to unlock your first conversation. Already heard it? Click “I’ve already listened.”</span></p>` : ""}
           ${button({ size: "lg", className: cx("h-11 w-full max-w-xs gap-2 rounded-full", state.episodeListened && "csg-cta"), attrs: `data-action="goto" data-step="psychologist"${state.episodeListened ? "" : " disabled"}`, content: "Continue to first interview" + icon("arrow-right", "size-4") })}
           ${!state.episodeListened ? button({ variant: "outline", size: "lg", className: "-mt-1 h-11 w-full max-w-xs gap-2 rounded-full", attrs: 'data-action="listened" style="border:1.5px solid var(--csg-navy, #221f3b)"', content: icon("check", "size-4") + "I’ve already listened" }) : ""}
-          <div class="w-full max-w-md overflow-hidden rounded-2xl text-left shadow-lg">${safe("podcast player", podcastPlayer)}</div>
+          <div class="flex w-full max-w-md flex-col gap-2">
+            <div class="overflow-hidden rounded-2xl text-left shadow-lg">${safe("podcast player", podcastPlayer)}</div>
+            <div class="flex items-center justify-between gap-3">
+              <p class="text-left text-xs text-muted-foreground">Your place is saved, so you can listen in parts.</p>
+              <div class="flex items-center gap-2" aria-label="Episode tools">
+                <!-- Prototype: these show what each tool is; they don't do anything yet -->
+                <button type="button" class="k-tool" data-tip="Read the transcript" aria-label="Read the transcript">${icon("file-text", "size-4")}</button>
+                <button type="button" class="k-tool" data-tip="Download the episode" aria-label="Download the episode">${icon("download", "size-4")}</button>
+                <button type="button" class="k-tool" data-tip="Jot down quick notes" aria-label="Jot down quick notes">${icon("notebook-pen", "size-4")}</button>
+              </div>
+            </div>
+          </div>
           <div class="w-full max-w-md rounded-xl border bg-card/70 p-4 text-left">
             <p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("ear", "size-3.5 text-brass")}Listen for what you share</p>
             <ul class="flex flex-wrap gap-1.5">${[...c.values, ...c.personality].map((i) => chip(i, true)).join("")}</ul>
@@ -1054,7 +1081,8 @@
         ${callControl("toggle-mic", c.mic, c.mic ? "Mute" : "Unmute", icon(c.mic ? "mic" : "mic-off", "size-5"))}
         ${callControl("toggle-cam", c.cam, c.cam ? "Turn camera off" : "Turn camera on", icon(c.cam ? "video" : "video-off", "size-5"))}
         ${callControl("toggle-captions", c.captions, c.captions ? "Hide captions" : "Show captions", icon("captions", "size-5"))}
-        <button type="button" data-action="end-call" data-next="${cfg.next}" class="ml-4 flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-medium text-white hover:bg-red-700">${icon("phone-off", "size-4")}End call</button>
+        <span class="k-call-length ml-4">${icon("clock", "size-4")}About ${LENGTH[state.step] || "30 minutes"}</span>
+        <button type="button" data-action="end-call" data-next="${cfg.next}" class="ml-2 flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-medium text-white hover:bg-red-700">${icon("phone-off", "size-4")}End call</button>
       </div>
     </section>`;
   }
@@ -1062,10 +1090,11 @@
   function advocateCard() {
     const row = (ok, text) => `<li class="flex items-start gap-2">${icon(ok ? "check" : "x", cx("mt-0.5 size-3.5 shrink-0", ok ? "text-primary" : "text-brass"))}${esc(text)}</li>`;
     return `<div class="rounded-xl border bg-card p-4">
-      <p class="mb-3 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("shield-check", "size-3.5 text-brass")}Meet your advocate</p>
+      <p class="mb-3 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("shield-check", "size-3.5 text-brass")}Who you’re meeting first</p>
       <div class="flex items-center gap-3">${avatar(PSYCH, "size-12 rounded-full")}<div><p class="font-serif text-lg leading-tight">${esc(PSYCH.name)}</p><p class="text-xs text-muted-foreground">${esc(PSYCH.credentials)}</p></div></div>
+      <p class="mt-3 text-sm leading-relaxed">He meets you first, then introduces you to ${esc(firstName(MATCH.name))} and steps back.</p>
       <p class="mt-3 text-xs font-medium">He will</p>
-      <ul class="mt-1 flex flex-col gap-1 text-sm">${row(true, "Help put how you think into words")}${row(true, "Introduce you to Elena, then step back")}</ul>
+      <ul class="mt-1 flex flex-col gap-1 text-sm">${row(true, "Help put how you think into words")}${row(true, "Introduce you to " + firstName(MATCH.name) + ", then step back")}</ul>
       <p class="mt-3 text-xs font-medium">He won’t</p>
       <ul class="mt-1 flex flex-col gap-1 text-sm">${row(false, "Score or grade you")}${row(false, "Decide whether you move forward")}${row(false, "Share anything without your OK")}</ul>
     </div>`;
@@ -1080,26 +1109,50 @@
       ${col(`What ${firstName(MATCH.name)} gets`, "hiring-manager", ["Confidence the fit is real, not just a strong résumé", "A head start on how you like to work", "A first conversation that starts deep, not with small talk"])}
     </div>`;
   }
+  // Step 5, right after the call: Marcus is writing the brief; an email lets them know it's ready.
+  // Prototype: the email is shown on the page, and its button opens the brief.
+  function briefPending() {
+    const hm = firstName(MATCH.name);
+    return `<section aria-label="Your Mindset brief is on its way" class="${cx("rounded-2xl border bg-card p-8", anim("animate-in fade-in duration-500"))}">
+      <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("circle-check", "size-4")}Conversation done</p>
+      <h2 class="font-serif text-3xl leading-tight">Marcus is writing your Mindset brief.</h2>
+      <p class="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">We’ll email you when it’s ready, usually within a day. For privacy, you read it here in Katalyzr, not in the email. Nothing goes to ${esc(hm)} until you approve it.</p>
+      <div class="k-mock-email mt-6">
+        <p class="k-mock-email-label">${icon("mail", "size-3.5")}Prototype: the email you’d get</p>
+        <p class="text-xs text-muted-foreground">From: Katalyzr · Culminate Strategy Group</p>
+        <p class="mt-1 font-medium">Your Mindset brief is ready</p>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Marcus has written up your conversation. Read it, then approve it or suggest a change before ${esc(hm)} sees it.</p>
+        ${button({ size: "lg", className: "csg-cta mt-4 h-11 gap-2 rounded-full px-5", attrs: 'data-action="brief-open"', content: "Open my brief" + icon("arrow-right", "size-4") })}
+      </div>
+    </section>`;
+  }
   // Step 5, after the call: the brief Marcus will share with Elena, which the applicant approves first
   function mindsetBrief() {
     const a = state.applicant, c = connection(a, MATCH), b = state.brief, first = firstName(a.name || "You");
     const lower = (arr) => arr.map((x) => x.toLowerCase());
     const join = (arr) => (arr.length <= 1 ? arr.join("") : arr.slice(0, -1).join(", ") + " and " + arr[arr.length - 1]);
     const shared = [...c.values, ...c.workingStyle];
+    // Prototype only: Marcus gets one working style and one personality trait wrong on purpose,
+    // so testers have something real to push back on (Task 2). It only uses what's on their card otherwise.
+    const wrongStyle = WORKING_STYLES.find((w) => !a.workingStyle.includes(w));
+    const wrongTrait = PERSONALITIES.find((p) => !a.personality.includes(p));
+    const briefStyle = [...a.workingStyle.slice(0, Math.max(1, a.workingStyle.length - 1)), wrongStyle].filter(Boolean);
+    const briefPersonality = [...a.personality.slice(0, Math.max(1, a.personality.length - 1)), wrongTrait].filter(Boolean);
     const points = [
-      { ic: "compass", title: `How ${first} works`, text: `Does their best work with ${join(lower(a.workingStyle))}. Comes across as ${join(lower(a.personality))}.` },
+      { ic: "compass", title: `How ${first} works`, text: `Does their best work with ${join(lower(briefStyle))}. Comes across as ${join(lower(briefPersonality))}.` },
       { ic: "lightbulb", title: "What drives them", text: a.mindset ? `“${a.mindset}” — ${first} came back to this idea several times in our conversation.` : "A clear sense of why they do the work they do." },
       { ic: "handshake", title: `Where you two will click`, text: shared.length ? `You both care about ${join(lower(shared))}. Expect a conversation that gets specific fast.` : "Different strengths that complement each other well." },
     ];
     return `<section aria-label="Your Mindset brief" class="${cx("rounded-2xl border bg-card p-8", anim("animate-in fade-in duration-500"))}">
       <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("eye", "size-4")}Before ${esc(firstName(MATCH.name))} sees anything</p>
       <h2 class="font-serif text-3xl leading-tight">Your Mindset brief</h2>
-      <p class="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">Marcus wrote this from your conversation. It’s the only thing from the call he’ll share with ${esc(firstName(MATCH.name))}. Read it, then approve it or ask for a change.</p>
+      <p class="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">Marcus wrote this from your conversation. It’s the only thing from the call he’ll share with ${esc(firstName(MATCH.name))}. Read it, then approve it or suggest a change.</p>
+      <p class="k-one-way mt-3">${icon("send", "size-4")}<span>If you suggest a change, Marcus adds your note to the brief as a change you asked for. He won’t reply unless you reach out first, so you and ${esc(firstName(MATCH.name))} can talk it through.</span></p>
       <div class="mt-6 rounded-xl border-l-4 border-brass bg-secondary/50 p-6">
         <div class="mb-4 flex items-center justify-between text-xs text-muted-foreground"><span class="font-medium uppercase tracking-[0.14em]">Mindset brief · ${esc(a.name)}</span><span>Prepared by ${esc(PSYCH.name)}</span></div>
         <ul class="flex flex-col gap-4">${points.map((p) => `<li class="flex gap-4">${iconTile(p.ic)}<div><p class="font-medium">${esc(p.title)}</p><p class="mt-0.5 text-sm leading-relaxed text-muted-foreground">${esc(p.text)}</p></div></li>`).join("")}</ul>
       </div>
-      ${b.noteSent ? `<p class="mt-4 flex items-center gap-2 text-sm text-primary">${icon("check", "size-4")}Marcus has your note and will update the brief before sharing it.</p>` : ""}
+      ${b.noteSent ? `<p class="mt-4 flex items-center gap-2 text-sm text-primary">${icon("check", "size-4")}Marcus has your note. He’ll add it to the brief as a change you asked for, and won’t reply unless you reach out first.</p>` : ""}
       ${b.editing ? `<div class="mt-6 flex flex-col gap-2"><label for="brief-note" class="text-sm font-medium">What should Marcus change?</label>
         <textarea id="brief-note" rows="3" class="${INPUT} resize-none" placeholder="e.g. I’d describe myself as more collaborative than async-first.">${esc(b.note)}</textarea>
         <div class="flex justify-end gap-3">${button({ variant: "outline", className: "h-10 rounded-full px-4", attrs: 'data-action="brief-cancel"', content: "Cancel" })}${button({ className: "h-10 rounded-full px-4", attrs: 'data-action="brief-send"', content: "Send to Marcus" })}</div></div>` : ""}
@@ -1108,7 +1161,12 @@
           ? `<p class="flex items-center gap-2 text-sm font-medium text-primary">${icon("circle-check", "size-5")}Approved and shared with ${esc(firstName(MATCH.name))}.</p>${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="goto" data-step="hiring-manager"', content: `Continue to meet ${esc(firstName(MATCH.name))}` + icon("arrow-right", "size-4") })}`
           : `${b.editing ? "<span></span>" : `<button type="button" data-action="brief-edit" class="text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Suggest a change</button>`}${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="brief-approve"', content: icon("check", "size-4") + (b.noteSent ? "Approve with my note" : `Approve & share with ${esc(firstName(MATCH.name))}`) })}`}
       </div>
+      ${endIntroLink()}
     </section>`;
+  }
+  // "Not feeling it?" — ends the introduction and goes to the homepage (brief and final page)
+  function endIntroLink() {
+    return `<p class="mt-5 text-sm text-muted-foreground">Not feeling it with ${esc(firstName(MATCH.name))}? <button type="button" data-action="modal" data-modal="end-intro" class="underline decoration-dotted underline-offset-4 hover:text-foreground">End this introduction</button></p>`;
   }
 
   /* ---------- Booking calendar (steps 5 & 6) ---------- */
@@ -1204,23 +1262,24 @@
       ${kind === "psychologist" ? `<button type="button" data-action="modal" data-modal="why-psych" class="-mt-4 mb-8 inline-flex items-center gap-2 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("circle-help", "size-4")}Why talk to a psychologist first?</button>` : ""}
       <div class="grid grid-cols-[280px_minmax(0,1fr)] items-start gap-8">
         <aside aria-label="Who's here" class="flex flex-col gap-3">
-          ${profileCard(a, { label: "You", variant: "compact" })}
-          ${profileCard(MATCH, { label: "Your match", variant: "compact" })}
-          <div class="mt-2 rounded-xl border bg-card/70 p-4">
+          ${kind === "psychologist" ? advocateCard() : profileCard(MATCH, { label: "Your match", variant: "compact" })}
+          <div class="rounded-xl border bg-card/70 p-4">
             <p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("list-checks", "size-3.5 text-brass")}What you'll cover</p>
             <ol class="flex flex-col gap-2 text-sm">${cfg.agenda.map((x, i) => `<li class="flex gap-2"><span class="font-serif text-brass">${i + 1}.</span>${esc(x)}</li>`).join("")}</ol>
           </div>
+          ${kind === "psychologist" ? profileCard(MATCH, { label: "Who Marcus introduces you to", variant: "compact" }) : ""}
+          ${profileCard(a, { label: "You", variant: "compact" })}
           <p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">${icon("sparkles", "size-3.5 text-brass")}${hl.size} shared traits on your cards</p>
-          ${kind === "psychologist" ? advocateCard() : ""}
           ${kind === "hiring-manager" && state.brief.approved ? `<p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">${icon("circle-check", "size-3.5 text-primary")}${esc(firstName(MATCH.name))} has read your approved Mindset brief</p>` : ""}
         </aside>
-        ${kind === "psychologist" && state.call.ended ? safe("Mindset brief", mindsetBrief) : state.call.joined ? safe("video call", () => videoCall(cfg)) : !state.booking[kind].confirmed ? `<div>${safe("booking calendar", () => bookingCalendar(kind, cfg))}${kind === "psychologist" ? whoBenefits() : ""}</div>` : `<div><section aria-label="Join the call" class="flex aspect-video flex-col items-center justify-center gap-6 rounded-2xl border bg-card p-10 text-center">
+        ${kind === "psychologist" && state.call.ended ? (state.brief.ready ? safe("Mindset brief", mindsetBrief) : briefPending()) : state.call.joined ? safe("video call", () => videoCall(cfg)) : !state.booking[kind].confirmed ? `<div>${safe("booking calendar", () => bookingCalendar(kind, cfg))}${kind === "psychologist" ? whoBenefits() : ""}</div>` : `<div><section aria-label="Join the call" class="k-booked flex aspect-video flex-col items-center justify-center gap-6 rounded-2xl bg-card p-10 text-center">
           <div class="flex items-center -space-x-4">
             ${avatar(a, "size-20 rounded-full border-4 border-card")}${avatar(cfg.remote, "size-20 rounded-full border-4 border-card")}${kind === "hiring-manager" ? avatar(PSYCH, "size-20 rounded-full border-4 border-card") : ""}
           </div>
           <div>
             <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">${icon("calendar-check", "size-4")}Booked for ${esc(prettyDay(state.booking[kind].date))} · ${state.booking[kind].time} CT</p>
             <p class="mt-2 font-serif text-3xl">You’re booked with ${esc(cfg.remote.name)}.</p>
+            <p class="k-length mt-3">${icon("clock", "size-4")}About ${LENGTH[kind]}</p>
             <p class="mt-2 text-sm text-muted-foreground">${callIsOpen(kind) ? "In the real Katalyzr, this opens at your booked time." : `The call opens at ${state.booking[kind].time} on ${esc(prettyDay(state.booking[kind].date))}. We’ll email a reminder the day before.`}</p>
           </div>
           <div class="flex items-center gap-3">
@@ -1229,7 +1288,7 @@
           </div>
           ${callIsOpen(kind) ? "" : `<!-- Prototype only: jump to the booked time so nobody has to wait. Remove for the final app. -->
           <button type="button" data-action="cal-skip" data-kind="${kind}" class="k-proto-skip">${icon("clock", "size-3.5")}Prototype only · Skip to time</button>`}
-        </section>${kind === "psychologist" ? whoBenefits() : ""}</div>`}
+        </section></div>`}
       </div></div>`;
   }
 
@@ -1239,9 +1298,10 @@
       <div class="mb-10 flex flex-col items-center text-center">
         <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("party-popper", "size-4")}Introduction complete</p>
         <h1 class="max-w-3xl font-serif text-6xl leading-[1.05] text-balance">That's it. You've been introduced.</h1>
-        <p class="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty">${esc(firstName(MATCH.name))} and you now have each other's details. Whatever happens next is between the two of you — Marcus is around if you'd like a sounding board.</p>
+        <p class="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty">${esc(firstName(MATCH.name))} and you now have each other's details. Whatever happens next is between the two of you. Marcus is around as a sounding board until you find the right match.</p>
         ${goBetween(false, "mt-6")}
         <a href="${HOME_URL}" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta mt-8 h-12 gap-2 rounded-full px-6 text-base"))}">${icon("house", "size-4")}Take me home${icon("arrow-right", "size-4")}</a>
+        ${endIntroLink()}
       </div>
       ${threeColumns(
         profileCard(state.applicant, { label: "You", highlight: c.highlight }),
@@ -1454,7 +1514,7 @@
       case "fill-sample": state.applicant = cleanApplicant({ ...sampleFor(me()), linkedinUrl: state.applicant.linkedinUrl }); return render();
       case "li-sample": return useSampleLinkedIn();
       case "li-dismiss": state.linkedin.imported = false; return render();
-      case "sample-photo": state.photoError = ""; return updateApplicant({ photo: sampleFor(me()).photo });
+      case "sample-photo": state.photoError = ""; return updateApplicant({ photo: me().demo ? sampleFor(me()).photo : ACC.initialsPhoto(state.applicant.name.trim() || "You") }); // testers: initials from the name they typed
       case "chip": {
         const g = chipGroups()[el.dataset.key], v = el.dataset.value;
         if (g.selected.includes(v)) g.set(g.selected.filter((s) => s !== v));
@@ -1482,6 +1542,8 @@
       case "end-call":
         if (state.step === "psychologist") { clearTimers(); c.joined = false; c.ended = true; render(true); return window.scrollTo({ top: 0, behavior: "smooth" }); }
         return goTo(el.dataset.next);
+      case "brief-open": state.brief.ready = true; render(true); return window.scrollTo({ top: 0, behavior: "smooth" });
+      case "end-intro": window.location.href = HOME_URL; return;
       case "brief-edit": state.brief.editing = true; render(); { const t = document.getElementById("brief-note"); if (t) t.focus(); } return;
       case "brief-cancel": state.brief.editing = false; return render();
       case "brief-send": if (!state.brief.note.trim()) return; state.brief.editing = false; state.brief.noteSent = true; return render();
@@ -1493,6 +1555,7 @@
   }
   root.addEventListener("input", (e) => {
     const t = e.target;
+    if (t.dataset.field === "experienceYears") { const digits = t.value.replace(/\D/g, "").slice(0, 2); if (digits !== t.value) t.value = digits; return updateApplicant({ experienceYears: digits }); }
     if (t.dataset.field) return updateApplicant({ [t.dataset.field]: t.value });
     if (t.id === "brief-note") { state.brief.note = t.value; return; }
     if (t.dataset.acc) { state.account[t.dataset.acc] = t.value; state.account.errors = {}; return render(); }

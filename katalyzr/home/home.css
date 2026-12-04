@@ -164,3 +164,6 @@
 /* Sign out (header) */
 .k-signout { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; color: var(--muted-foreground); text-decoration: underline dotted; text-underline-offset: 4px; }
 .k-signout:hover { color: var(--foreground); }
+/* Home button at the top right of every sub-page, including the card editor */
+.k-header-home { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 999px; border: 1px solid var(--csg-indigo); background: var(--card); color: var(--csg-indigo-deep); font-size: 0.85rem; font-weight: 600; }
+.k-header-home:hover { background: var(--csg-lavender); }

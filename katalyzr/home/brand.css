@@ -61,9 +61,9 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .csg-header select option { background: #fff; color: var(--csg-ink); }
 .csg-logo { height: 30px; width: auto; color: #fff; }
 
-/* Main calls to action get the coral pill from the CSG site */
-.csg-cta { background: var(--csg-coral) !important; color: #fff !important; }
-.csg-cta:hover { background: var(--csg-coral-deep) !important; }
+/* Main calls to action: CSG periwinkle (coral read as a red "stop" button in testing) */
+.csg-cta { background: var(--csg-indigo) !important; color: #fff !important; }
+.csg-cta:hover { background: var(--csg-indigo-deep) !important; }
 
 /* Fixed-width step numbers so the icon tiles line up */
 .csg-step-num { width: 1.5rem; text-align: center; flex-shrink: 0; }

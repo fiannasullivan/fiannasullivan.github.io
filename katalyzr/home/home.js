@@ -89,8 +89,8 @@
   ];
 
   // Same choices and limits as "Build your card" in Prototype 3
-  const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Data analysis", "Fundraising", "Engineering leadership", "Brand"];
-  const PERSONAL_SKILLS = ["Team building", "Negotiation"];
+  const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Marketing strategy", "Brand", "Content and campaigns", "Sales", "Partnerships", "Customer research", "Design", "Data analysis", "Project management", "Finance", "Fundraising", "People and HR", "Engineering leadership"];
+  const PERSONAL_SKILLS = ["Team building", "Communication", "Mentoring", "Storytelling", "Negotiation", "Conflict resolution", "Decision-making", "Adaptability", "Public speaking", "Empathy"];
   const VALUES = ["Candor", "Ownership", "Curiosity", "Craft", "Long-term thinking", "Generosity", "Speed", "Humility"];
   const WORKING_STYLES = ["Async-first", "Written decisions", "Deep work blocks", "High autonomy", "Highly collaborative", "In-person energy"];
   const PERSONALITIES = ["Direct", "Warm", "Calm under pressure", "Curious", "Playful", "Restless", "Reflective"];
@@ -260,6 +260,7 @@
     return `<header class="csg-header"><div class="k-header-inner">
       <div class="flex items-center gap-3">${CSG_MARK}<span class="font-serif text-2xl tracking-tight">Katalyzr</span><span class="text-xs text-muted-foreground">by Culminate Strategy Group</span></div>
       <div class="flex items-center gap-4">
+        ${state.view !== "home" && !state.optedOut ? `<button type="button" data-action="view" data-view="home" class="k-header-home">${icon("house", "size-4")}Home</button>` : ""}
         <span class="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">${icon("lock", "size-3")}Private invitation · ${esc(ACCOUNT.code || "")}</span>
         ${ACC ? `<button type="button" data-action="sign-out" class="k-signout" title="Signed in as ${esc(ACCOUNT.username)}">${icon("log-out", "size-3.5")}Sign out</button>` : ""}
       </div>
@@ -370,7 +371,7 @@
     const isPersonal = (s) => PERSONAL_SKILLS.includes(s) || custom.includes(s);
     const personal = d.skills.filter(isPersonal), tech = d.skills.filter((s) => !isPersonal(s));
     return {
-      tech: { label: "Technical skills", hint: "up to 3", options: TECH_SKILLS, selected: tech, max: 3, invalid: d.skills.length < 2, set: (v) => { d.skills = [...v, ...personal]; } },
+      tech: { label: "Professional skills", hint: "up to 3", options: TECH_SKILLS, selected: tech, max: 3, invalid: d.skills.length < 2, set: (v) => { d.skills = [...v, ...personal]; } },
       personal: { label: "Personal skills", hint: "up to 3", options: PERSONAL_SKILLS, selected: personal, max: 3, invalid: d.skills.length < 2, set: (v) => { d.skills = [...tech, ...v]; d.customPersonalSkills = v.filter((s) => !PERSONAL_SKILLS.includes(s)); } },
       values: { label: "Values", hint: "pick at least 2", options: VALUES, selected: d.values, max: 4, invalid: d.values.length < 2, set: (v) => { d.values = v; } },
       workingStyle: { label: "Working style", hint: "up to 3", options: WORKING_STYLES, selected: d.workingStyle, max: 3, invalid: d.workingStyle.length === 0, set: (v) => { d.workingStyle = v; } },
@@ -417,7 +418,7 @@
             </div>`)}
           ${section("Experience", "briefcase", `
             <div class="k-exp-grid">
-              ${field("Years", "e-years", `<input id="e-years" data-field="experienceYears" type="number" min="0" max="60" inputmode="numeric" class="${cx(INPUT, err(!String(d.experienceYears).trim()) && INVALID)}" value="${esc(d.experienceYears)}">`)}
+              ${field("Years", "e-years", `<input id="e-years" data-field="experienceYears" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="${cx(INPUT, err(!String(d.experienceYears).trim()) && INVALID)}" value="${esc(d.experienceYears)}">`)}
               ${field("In one sentence, what are you proudest of in your work?", "e-exp", `<input id="e-exp" data-field="experience" maxlength="140" class="${cx(INPUT, err(!d.experience.trim()) && INVALID)}" value="${esc(d.experience)}">`)}
             </div>
             ${chipPicker("tech", g.tech)}${chipPicker("personal", g.personal)}`)}
@@ -595,6 +596,7 @@
   root.addEventListener("input", (e) => {
     const t = e.target;
     if (!state.edit) return;
+    if (t.dataset.field === "experienceYears") { const digits = t.value.replace(/\D/g, "").slice(0, 2); if (digits !== t.value) t.value = digits; state.edit.experienceYears = digits; return render(); }
     if (t.dataset.field) { state.edit[t.dataset.field] = t.value; return render(); }
     if (t.dataset.chipInput) { state.chipDrafts[t.dataset.chipInput] = t.value; return render(); }
   });

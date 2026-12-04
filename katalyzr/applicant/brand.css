@@ -61,9 +61,9 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .csg-header select option { background: #fff; color: var(--csg-ink); }
 .csg-logo { height: 30px; width: auto; color: #fff; }
 
-/* Main calls to action get the coral pill from the CSG site */
-.csg-cta { background: var(--csg-coral) !important; color: #fff !important; }
-.csg-cta:hover { background: var(--csg-coral-deep) !important; }
+/* Main calls to action: CSG periwinkle (coral read as a red "stop" button in testing) */
+.csg-cta { background: var(--csg-indigo) !important; color: #fff !important; }
+.csg-cta:hover { background: var(--csg-indigo-deep) !important; }
 
 /* Fixed-width step numbers so the icon tiles line up */
 .csg-step-num { width: 1.5rem; text-align: center; flex-shrink: 0; }
@@ -112,15 +112,15 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .k-cal-nav:disabled { opacity: 0.35; pointer-events: none; }
 .k-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem; text-align: center; }
 .k-cal-dow { padding: 0.25rem 0; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
-.k-cal-day { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 999px; font-size: 0.9rem; color: rgba(86, 86, 97, 0.45); }
+.k-cal-day { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; width: 100%; max-width: 2.9rem; margin: 0 auto; border-radius: 999px; font-size: 0.9rem; color: rgba(86, 86, 97, 0.3); }
 .k-cal-day.is-blank { visibility: hidden; }
-.k-cal-day.is-open { color: var(--csg-navy); font-weight: 600; background: var(--csg-lavender); border: 1px solid var(--csg-lavender-line); cursor: pointer; transition: background 0.15s, border-color 0.15s; }
-.k-cal-day.is-open:hover { border-color: var(--csg-coral); }
-.k-cal-day.is-selected { background: var(--csg-coral); border-color: var(--csg-coral); color: #fff; }
-.k-cal-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 999px; background: var(--csg-lavender); border: 1px solid var(--csg-lavender-line); }
+.k-cal-day.is-open { color: var(--csg-indigo-deep); font-weight: 600; background: #e4e3f5; border: 1.5px solid #b9b6e0; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.k-cal-day.is-open:hover { border-color: var(--csg-indigo); background: #d6d4ef; }
+.k-cal-day.is-selected { background: var(--csg-indigo); border-color: var(--csg-indigo); color: #fff; }
+.k-cal-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 999px; background: #e4e3f5; border: 1.5px solid #b9b6e0; }
 .k-cal-times { border-left: 1px solid var(--border); padding-left: 2rem; max-height: 22rem; overflow-y: auto; }
 .k-cal-time { width: 100%; padding: 0.65rem 1rem; border-radius: 0.75rem; border: 1px solid var(--border); background: var(--card); font-size: 0.9rem; font-weight: 600; color: var(--csg-navy); transition: border-color 0.15s, background 0.15s; }
-.k-cal-time:hover { border-color: var(--csg-coral); }
+.k-cal-time:hover { border-color: var(--csg-indigo); }
 .k-cal-time.is-selected { background: var(--csg-navy); border-color: var(--csg-navy); color: #fff; }
 .k-cal-empty { display: flex; height: 100%; min-height: 12rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; text-align: center; font-size: 0.875rem; color: var(--muted-foreground); }
 
@@ -145,3 +145,31 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 
 /* Sign-in page: numbered steps */
 .k-step-n { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 999px; background: var(--accent); color: var(--accent-foreground); font-family: var(--font-instrument), sans-serif; font-weight: 600; }
+
+/* Intro page: person outlines on the You / Your match cards */
+.k-sil-box { height: 7rem; border-radius: 0.5rem; background: var(--csg-lavender); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; color: var(--csg-indigo); }
+.k-sil-box.is-match { background: #e4e3f3; color: var(--csg-indigo-deep); }
+.k-silhouette { width: 5.5rem; height: 5.5rem; margin-bottom: -0.6rem; }
+/* Time commitment note on the intro page */
+.k-time-note { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.95rem; color: var(--csg-gray); background: var(--csg-lavender); border-radius: 0.75rem; padding: 0.75rem 1rem; }
+.k-time-note svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--csg-indigo); }
+/* Card builder: one-line hint under each chip group, LinkedIn start box, "only form" note */
+.k-chip-desc { margin-top: 0.15rem; font-size: 0.8rem; color: var(--muted-foreground); }
+.k-li-start { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-radius: 0.9rem; background: var(--csg-lavender); border: 1px solid var(--csg-lavender-line); }
+.k-only-form { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.9rem; color: var(--csg-gray); margin-bottom: -0.75rem; }
+.k-only-form svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--csg-indigo); }
+.k-only-form strong { color: var(--foreground); font-weight: 600; }
+/* Episode tools: icon buttons with a label that pops up on hover or keyboard focus */
+.k-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; border: 1px solid var(--csg-lavender-line); background: var(--card); color: var(--csg-indigo); cursor: pointer; }
+.k-tool:hover, .k-tool:focus-visible { background: var(--csg-lavender); border-color: var(--csg-indigo); outline: none; }
+.k-tool::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--csg-navy); color: #fff; font-size: 0.75rem; padding: 0.35rem 0.6rem; border-radius: 0.4rem; opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 20; }
+.k-tool:hover::after, .k-tool:focus-visible::after { opacity: 1; }
+/* Interview pages: booked state stands out; call length shown where people look */
+.k-booked { border: 2px solid var(--csg-indigo); }
+.k-length { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem; border-radius: 999px; background: var(--csg-lavender); color: var(--csg-indigo-deep); font-size: 0.9rem; font-weight: 600; }
+.k-call-length { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; color: rgba(255, 255, 255, 0.85); }
+/* Mindset brief: one-way note explanation and the prototype "brief is ready" email */
+.k-one-way { display: flex; align-items: flex-start; gap: 0.5rem; max-width: 42rem; font-size: 0.875rem; line-height: 1.5; color: var(--csg-gray); background: var(--csg-lavender); border-radius: 0.75rem; padding: 0.75rem 1rem; }
+.k-one-way svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--csg-indigo); }
+.k-mock-email { max-width: 34rem; border: 1px dashed var(--csg-lavender-line); border-radius: 1rem; padding: 1.25rem 1.5rem; background: #fbfbfe; }
+.k-mock-email-label { display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 0.6rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--csg-indigo); }
