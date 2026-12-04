@@ -1,0 +1,76 @@
+/* Katalyzr tester logins, shared by the Applicant Prototype and the homepage.
+   Each tester gets their own username, password, name and invitation code, and their own saved card
+   and progress in the browser. To add a tester, run:  python3 katalyzr/tools/add-tester.py "Full Name"
+   and paste the line it prints into ACCOUNTS below.
+   Prototype only: passwords are stored as salted SHA-256 hashes so they aren't readable in the repo,
+   but a static site can't truly keep logins secret. Don't reuse a real password here. */
+(function () {
+  "use strict";
+
+  // Progress is kept in this browser's localStorage, separately for each login: it survives a refresh, a closed
+  // tab and a new tab, until that tester signs out and restarts. Each tester gets a fresh start by using their own login.
+  const STORE = (() => { try { const t = "katalyzr-test"; localStorage.setItem(t, "1"); localStorage.removeItem(t); return localStorage; } catch (e) { return sessionStorage; } })();
+
+  const ACCOUNTS = [
+    // The original demo applicant. demo: true keeps Jordan's sample card, photo and sample LinkedIn profile.
+    { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true, salt: "1d9702723b18bc32", hash: "97d49adf08dc93b5cbdcfa6ebd728c7a0a68132867338205997208d1248e3fff" },
+    { username: "fianna.sullivan", name: "Fianna Sullivan", code: "KTZ-0418", salt: "54d08a0388c34ca8", hash: "20a789a2c728c9d9b30f00f9445276c8d90783932e43cc48d6604144470643d2" },
+    // HW7 testers: anonymous, no names. tester: true hides the prototype shortcuts (fill buttons, step menu). Two logins each (the second is a fresh start if they opt out in Task 1).
+    { username: "guest.101", tester: true, name: "", code: "KTZ-0501", salt: "1999d5249c974fc4", hash: "f9bcd839ceba14f8a98b6427672d3a199d473a55765ce514e24c4e6afbddfbeb" },
+    { username: "guest.102", tester: true, name: "", code: "KTZ-0502", salt: "848727b8d52e403e", hash: "1106ba77147c88116e76b193702be1bce7cbad33e2baf6cdba647840ef18a55e" },
+    { username: "guest.201", tester: true, name: "", code: "KTZ-0503", salt: "3747962ca40fbec3", hash: "035014e5b91dce1c8fb67fe05590370b4e964b16b9233ee948b238c40318c457" },
+    { username: "guest.202", tester: true, name: "", code: "KTZ-0504", salt: "b8ae0c71db2d0304", hash: "2a271fa5c2a39f5a47bfe75e75a97228744d2081d4b8a42bf206baf4ea35ef61" },
+    { username: "guest.301", tester: true, name: "", code: "KTZ-0505", salt: "b6ca79b071a25b91", hash: "8ad7f0d0e91951703f6685afda11b74b6d762362fdf7dd4a46f43c108b3c3ebb" },
+    { username: "guest.302", tester: true, name: "", code: "KTZ-0506", salt: "08eb38031f96bb4d", hash: "383a42608124b3edba5ffb2f5f70a6927ace5394e90304671ff6e448887c1e39" },
+  ];
+  const DEMO = "jordan.ellis";
+  const SESSION_KEY = "katalyzr-session-v1";
+  // Who is signed in lives in sessionStorage: it survives a refresh, but closing the tab or browser signs out,
+  // so the site always reopens on the sign-in screen. Progress (STORE) stays saved for each login.
+  const SIGNIN = (() => { try { sessionStorage.setItem("katalyzr-test", "1"); sessionStorage.removeItem("katalyzr-test"); return sessionStorage; } catch (e) { return STORE; } })();
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* clears sign-ins saved by the earlier version */ }
+
+  const norm = (u) => String(u || "").trim().toLowerCase();
+  function find(username) { return ACCOUNTS.find((a) => a.username === norm(username)) || null; }
+
+  async function sha256(text) {
+    const bytes = new TextEncoder().encode(text);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  // Resolves to the account if the username and password match, otherwise null
+  async function check(username, password) {
+    const a = find(username);
+    if (!a || !password) return null;
+    return (await sha256(a.salt + ":" + password)) === a.hash ? a : null;
+  }
+
+  // Who is signed in on this browser (shared by the prototype and the homepage)
+  function session() {
+    try { const s = JSON.parse(SIGNIN.getItem(SESSION_KEY)); return s ? find(s.username) : null; } catch (e) { return null; }
+  }
+  function signIn(username) { try { SIGNIN.setItem(SESSION_KEY, JSON.stringify({ username: norm(username), at: Date.now() })); } catch (e) { /* storage unavailable */ } }
+  function signOut() { try { SIGNIN.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ } }
+
+  // Every saved thing is kept per person, so testers sharing a computer don't see each other's cards
+  const key = (base, username) => base + ":" + norm(username);
+  const CARD_KEY = "katalyzr-card-v1"; // the applicant's card, shared by the prototype and the homepage
+  function readCard(username) {
+    try { const d = JSON.parse(STORE.getItem(key(CARD_KEY, username))); return d && typeof d === "object" && d.card ? d.card : null; } catch (e) { return null; }
+  }
+  function writeCard(username, card) {
+    const save = (c) => STORE.setItem(key(CARD_KEY, username), JSON.stringify({ card: c, savedAt: Date.now() }));
+    try { save(card); return true; }
+    catch (e) { try { save({ ...card, photo: null }); } catch (e2) { /* storage unavailable */ } return false; } // too big: drop the uploaded photo
+  }
+  function clearCard(username) { try { STORE.removeItem(key(CARD_KEY, username)); } catch (e) { /* storage unavailable */ } }
+
+  // A simple initials portrait, used when a tester skips ahead without uploading a photo
+  function initialsPhoto(name) {
+    const ini = String(name || "?").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#221f3b"/><circle cx="200" cy="150" r="92" fill="#f4687b"/><text x="200" y="150" dy=".35em" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="78" font-weight="600" fill="#fff">${ini.replace(/[<>&"]/g, "")}</text></svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  window.KatalyzrAccounts = { ACCOUNTS, DEMO, find, check, session, signIn, signOut, key, STORE, readCard, writeCard, clearCard, initialsPhoto };
+})();
