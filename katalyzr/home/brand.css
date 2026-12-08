@@ -98,3 +98,6 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .mb-3 { margin-bottom: 0.75rem; }
 .h-10 { height: 2.5rem; }
 .p-6 { padding: 1.5rem; }
+/* Bigger small text (testers said it was too small) */
+.text-xs { font-size: 0.8125rem !important; line-height: 1.2rem !important; }
+.text-sm { font-size: 0.9375rem !important; line-height: 1.4rem !important; }

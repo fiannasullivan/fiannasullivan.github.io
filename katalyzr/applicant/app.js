@@ -62,10 +62,12 @@
   const WORKING_STYLES = ["Async-first", "Written decisions", "Deep work blocks", "High autonomy", "Highly collaborative", "In-person energy"];
   const PERSONALITIES = ["Direct", "Warm", "Calm under pressure", "Curious", "Playful", "Restless", "Reflective"];
   const HOW_IT_WORKS = [
-    { title: "Tell us how you work", body: "Then the work is done. That’s it.", icon: "profile-card" },
-    { title: "Meet your match", body: "One hiring manager at a time, picked by a person because you think alike.", icon: "hiring-manager" },
-    { title: "Two conversations", body: "A relaxed 30-minute chat with Marcus, who helps put how you think into words. Then the hiring manager.", icon: "messages-square" },
+    { title: "Tell us how you work", time: "About 5 min", body: "Your card is a one-page snapshot of how you work, not a résumé. Then the work is done. That’s it.", icon: "profile-card" },
+    { title: "Meet your match", time: "Your pace", body: "One hiring manager, picked by a person because you think alike. Get to know them through their podcast episode: listen, or skim the transcript and notes.", icon: "hiring-manager" },
+    { title: "Two conversations", time: "30 + 45 min", body: "One with Marcus, who helps put how you think into words. Then one with the hiring manager.", icon: "messages-square" },
   ];
+  // The person who sends the invitation (shown on the starting page)
+  const INVITER = { name: "Karrie Sullivan", title: "CEO, Culminate Strategy Group", photo: "images/karrie-sullivan.jpg" };
   const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 
   /* ---------- Testers (katalyzr/accounts.js) ---------- */
@@ -141,6 +143,7 @@
     step: "welcome",
     applicant: { ...EMPTY_APPLICANT },
     episodeListened: false,
+    furthest: 0, // furthest progress step reached (0–6)
     showErrors: false,
     chipDrafts: {},
     flipped: false, // step 2: has the match card been flipped over?
@@ -192,7 +195,7 @@
     if (!state.account.signedIn) return; // nothing to save before someone signs in
     ACC.writeCard(me().username, state.applicant);
     const data = {
-      step: state.step, episodeListened: state.episodeListened, flipped: state.flipped,
+      step: state.step, episodeListened: state.episodeListened, flipped: state.flipped, furthest: state.furthest,
       linkedin: { url: state.linkedin.url, imported: state.linkedin.imported, result: state.linkedin.result },
       booking: state.booking, optedOut: state.optedOut, optOutReason: state.optOutReason,
       brief: { approved: state.brief.approved, note: state.brief.note, noteSent: state.brief.noteSent, ready: state.brief.ready },
@@ -210,6 +213,7 @@
     try {
       if (STEPS.includes(d.step)) state.step = d.step;
       state.episodeListened = d.episodeListened === true;
+      state.furthest = Number.isInteger(d.furthest) ? Math.max(0, Math.min(6, d.furthest)) : 0;
       state.flipped = d.flipped === true;
       if (d.linkedin && typeof d.linkedin === "object") {
         const r = d.linkedin.result && typeof d.linkedin.result === "object" ? d.linkedin.result : null;
@@ -242,7 +246,7 @@
       const filled = Object.fromEntries(Object.entries(state.applicant).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : !!v)));
       state.applicant = cleanApplicant({ ...sampleFor(me()), ...filled });
     }
-    state.episodeListened = idx > STEPS.indexOf("episode");
+    state.episodeListened = idx > STEPS.indexOf("episode") || state.furthest >= 4;
     state.step = step;
     state.showErrors = false;
     state.chipDrafts = {};
@@ -258,7 +262,7 @@
   function updateApplicant(patch) { state.applicant = { ...state.applicant, ...patch }; render(); }
   // Puts the invitation back at the start (keepCard: keep the tester's card, e.g. "Back to the first match")
   function freshJourney(keepCard) {
-    state.step = "welcome"; state.flipped = false; state.optedOut = false; state.optOutReason = ""; state.episodeListened = false;
+    state.step = "welcome"; state.flipped = false; state.optedOut = false; state.optOutReason = ""; state.episodeListened = false; state.furthest = 0;
     state.brief = { approved: false, editing: false, note: "", noteSent: false, ready: false };
     state.booking = freshBookings(); state.modal = null;
     if (!keepCard) { state.applicant = freshCard(me()); state.linkedin = freshLinkedIn(); }
@@ -480,8 +484,8 @@
           <p class="mt-1 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Mindset fit</p>
         </div>
       </div>
-      <div class="mt-8 flex w-full max-w-xs flex-col gap-5">
-        ${box("Overlapping skills", c.skills, "puzzle")}${box("Matching values", c.values, "heart")}${box("Personality fit", traits, "smile")}
+      <div class="mt-8 w-full max-w-xs">
+        ${box("You both bring", [...c.skills, ...c.values, ...traits], "sparkles")}
       </div>
       ${children ? `<div class="mt-8 w-full max-w-xs">${children}</div>` : ""}
     </section>`;
@@ -507,26 +511,29 @@
   }
   function progressNav() {
     const s = progressStage();
-    const canGoBack = (i) => i < s && PROGRESS_STEPS[i] !== state.step;
+    if (s > state.furthest) state.furthest = s; // remember the furthest step reached, so going back doesn't lock later steps
+    const visitedAhead = (i) => i > s && i <= state.furthest && i < PROGRESS.length;
+    const canGoBack = (i) => (i < s || visitedAhead(i) || (i === s && state.furthest > s)) && PROGRESS_STEPS[i] !== state.step;
     const anyBack = PROGRESS.some((_, i) => canGoBack(i));
     const items = PROGRESS.map((label, i) => {
-      const status = i < s ? "done" : i === s ? "current" : "upcoming";
+      const status = i < s ? "done" : i === s ? "current" : visitedAhead(i) ? "visited" : "upcoming";
       const back = canGoBack(i);
       const dot = `<span class="${cx("flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium transition-colors",
         status === "done" && "border-primary bg-primary text-primary-foreground",
         status === "current" && "border-brass bg-accent text-accent-foreground ring-4 ring-accent/60",
-        status === "upcoming" && "bg-card text-muted-foreground")}">${
-        status === "done" ? icon("check", cx("size-3.5", back && "group-hover:hidden group-focus-visible:hidden")) + (back ? icon("arrow-left", "hidden size-3.5 group-hover:block group-focus-visible:block") : "") : i + 1
+        status === "upcoming" && "bg-card text-muted-foreground",
+        status === "visited" && "k-step-visited")}">${
+        status === "done" || status === "visited" ? icon("check", cx("size-3.5", back && "group-hover:hidden group-focus-visible:hidden")) + (back ? icon("arrow-left", "hidden size-3.5 group-hover:block group-focus-visible:block") : "") : i + 1
       }</span>`;
       const text = `<span class="${cx("whitespace-nowrap text-xs", status === "upcoming" ? "text-muted-foreground" : "font-medium text-foreground",
         back && "text-primary underline decoration-primary/40 decoration-dotted underline-offset-4 group-hover:decoration-solid group-hover:decoration-primary")}">${esc(label)}<span class="sr-only"> (${status})</span></span>`;
       return `<li class="flex flex-1 items-center last:flex-none">${
-        back ? `<button type="button" data-action="goto" data-step="${PROGRESS_STEPS[i]}" title="Go back to ${esc(label)}" class="group -mx-2 -my-1 flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">${dot}${text}</button>`
+        back ? `<button type="button" data-action="goto" data-step="${PROGRESS_STEPS[i]}" title="${status === "visited" ? "Skip ahead to" : "Go back to"} ${esc(label)}" class="group -mx-2 -my-1 flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">${dot}${text}</button>`
           : `<div class="flex items-center gap-2"${status === "current" ? ' aria-current="step"' : ""}>${dot}${text}</div>`
-      }${i < PROGRESS.length - 1 ? `<span aria-hidden="true" class="${cx("mx-3 h-px flex-1 transition-colors", i < s ? "bg-primary" : "bg-border")}"></span>` : ""}</li>`;
+      }${i < PROGRESS.length - 1 ? `<span aria-hidden="true" class="${cx("mx-3 h-px flex-1 transition-colors", i < s ? "bg-primary" : i < state.furthest ? "k-line-visited" : "bg-border")}"></span>` : ""}</li>`;
     }).join("");
     return `<nav aria-label="Your progress" class="border-t bg-card">
-      ${anyBack ? `<p class="mx-auto flex max-w-6xl items-center gap-1.5 px-8 pt-3 text-xs font-medium text-primary">${icon("arrow-left", "size-3.5")}Click any completed step to go back to it</p>` : ""}
+      ${anyBack ? `<p class="mx-auto flex max-w-6xl items-center gap-1.5 px-8 pt-3 text-xs font-medium text-primary">${icon("arrow-left", "size-3.5")}Click any step you’ve already reached to jump to it</p>` : ""}
       <ol class="${cx("mx-auto flex max-w-6xl items-center px-8 pb-4", anyBack ? "pt-2" : "pt-4")}">${items}</ol></nav>`;
   }
   function shell(content) {
@@ -673,15 +680,21 @@
       <section aria-labelledby="welcome-heading">
         <p class="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("mail-open", "size-4")}A personal invitation</p>
         <h1 id="welcome-heading" class="font-serif text-7xl leading-[1] text-balance">${myFirstName() ? esc(myFirstName()) + ", someone" : "Someone"} wants to <em class="text-primary">meet you</em>.</h1>
-        <div class="mt-8 max-w-xl space-y-4 text-lg leading-relaxed text-pretty">
-          <p>We came across your work on LinkedIn and kept coming back to it. Katalyzr is invite-only: we introduce a very small number of people to hiring managers who share how they see the world.</p>
-          <p class="text-muted-foreground">There are no application forms and no interview gauntlet. Just two conversations.</p>
-          <p class="k-time-note">${icon("clock", "size-4")}<span>About 5 minutes for your card, one podcast episode (about an hour, whenever suits you), then two video calls of 30 and 45 minutes.</span></p>
-        </div>
-        <button type="button" data-action="modal" data-modal="how" class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("circle-help", "size-4")}How did you find me?</button>
-        <div class="mt-8 flex items-center gap-3">
-          <div class="flex size-10 items-center justify-center rounded-full bg-primary font-serif text-lg text-primary-foreground">PN</div>
-          <div><p class="font-serif text-xl italic leading-tight">Priya Natarajan</p><p class="text-xs text-muted-foreground">Partner, Culminate Strategy Group</p></div>
+        <p class="mt-6 max-w-xl text-lg leading-relaxed text-pretty">We came across your work on LinkedIn and think you’d click with a hiring manager we know. No applications or screening rounds: just a short card, then two conversations.</p>
+        <figure class="k-inviter mt-6">
+          <img src="${INVITER.photo}" alt="${esc(INVITER.name)}" class="k-inviter-photo">
+          <div>
+            <blockquote class="text-base leading-relaxed">“I host the Uncommon Operator podcast, where I interview leaders about how they think. I invited you because one of them sees work the way you do.”</blockquote>
+            <figcaption class="mt-2"><span class="font-medium">${esc(INVITER.name)}</span><span class="text-sm text-muted-foreground"> · ${esc(INVITER.title)}</span></figcaption>
+          </div>
+        </figure>
+        <div class="k-how-found mt-4" role="region" aria-label="How did we find you?">
+          <p class="flex items-center gap-2 font-medium">${icon("circle-help", "size-4 text-primary")}How did we find you?</p>
+          <ul class="mt-2 flex flex-col gap-1.5 text-sm leading-relaxed">
+            <li>${icon("shield-check", "size-4")}<span>From your public LinkedIn profile, through LinkedIn’s official tools. Never your messages or connections.</span></li>
+            <li>${icon("hiring-manager", "size-4")}<span>A person at CSG picked you, not an algorithm.</span></li>
+            <li>${icon("circle-check", "size-4")}<span>Your choice at every step. Opt out and we delete what we used.</span></li>
+          </ul>
         </div>
         <div class="mt-10 flex items-center gap-6">
           ${button({ size: "lg", className: "csg-cta h-12 gap-2 rounded-full px-6 text-base", attrs: 'data-action="goto" data-step="build"', content: "Accept invitation" + icon("arrow-right", "size-4") })}
@@ -702,7 +715,7 @@
         <ol class="flex flex-col gap-3">${HOW_IT_WORKS.map((h, i) => `<li class="flex items-center gap-4 rounded-xl border bg-card/70 p-4">
           <span class="csg-step-num font-serif text-3xl leading-none text-brass">${i + 1}</span>
           ${iconTile(h.icon)}
-          <div><p class="font-medium">${esc(h.title)}</p><p class="text-sm text-muted-foreground">${esc(h.body)}</p></div></li>`).join("")}</ol>
+          <div><p class="flex flex-wrap items-baseline gap-x-2 font-medium">${esc(h.title)}<span class="k-step-time">${icon("clock", "size-3.5")}${esc(h.time)}</span></p><p class="text-sm text-muted-foreground">${esc(h.body)}</p></div></li>`).join("")}</ol>
       </aside>
     </div>`;
   }
@@ -786,12 +799,12 @@
         </div>`;
     } else if (state.modal === "end-intro") {
       const hm = firstName(MATCH.name);
-      body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">End this introduction</p>
+      body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">Let Marcus know</p>
         <h2 id="modal-title" class="font-serif text-3xl leading-tight">Not the right fit?</h2>
-        <p class="mt-3 text-base leading-relaxed text-muted-foreground">That’s okay. We’ll let ${esc(hm)} know kindly, and Marcus stays around until you find the right match. Your card stays on your homepage.</p>
+        <p class="mt-3 text-base leading-relaxed text-muted-foreground">That’s okay. Marcus will pass on this introduction with ${esc(hm)} kindly and keep looking for the right match for you. Your card stays on your homepage.</p>
         <div class="mt-8 flex items-center justify-end gap-3 border-t pt-5">
           ${button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: 'data-action="close-modal"', content: "Keep going" })}
-          ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="end-intro"', content: icon("house", "size-4") + "End and go home" })}
+          ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="end-intro"', content: icon("house", "size-4") + "Tell Marcus and go home" })}
         </div>`;
     } else if (state.modal === "optout") {
       const reasons = ["I’m not looking for a new role right now", "I don’t want to be contacted", "This isn’t the right fit for me", "Something else"];
@@ -944,9 +957,13 @@
     const c = connection(state.applicant, MATCH), first = firstName(MATCH.name);
     return `<div>
       ${pageHeading({ eyebrow: "Step 3 · Your match", title: `Meet <em class="text-primary">${esc(MATCH.name)}</em>.`, description: `${first} runs operations at ${MATCH.company}. Highlighted traits are the ones you share.` })}
+      <div class="-mt-4 mb-8 flex items-center gap-4">
+        ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-6", attrs: 'data-action="goto" data-step="episode"', content: `Next: get to know ${esc(first)}` + icon("arrow-right", "size-4") })}
+        <p class="max-w-md text-sm leading-relaxed text-muted-foreground">Listen to ${esc(first)}’s podcast episode, or skim it. You’ll need to finish it before your first conversation.</p>
+      </div>
       ${threeColumns(
         profileCard(state.applicant, { label: "You", highlight: c.highlight }),
-        connectionPanel(c, button({ size: "lg", className: "h-11 w-full gap-2 rounded-full", attrs: 'data-action="goto" data-step="episode"', content: `Listen to ${esc(first)}'s introduction` + icon("arrow-right", "size-4") }) + `<p class="mt-3 text-xs leading-relaxed text-muted-foreground">Next, listen to ${esc(first)}’s episode. You’ll need to finish it before your first conversation.</p>`),
+        connectionPanel(c),
         profileCard(MATCH, {
           label: "Your match", highlight: c.highlight, className: anim("animate-in fade-in slide-in-from-right-8 duration-700"),
           footer: `<div class="flex items-center gap-3 border-t bg-secondary/50 px-5 py-3">${icon("headphones", "size-4 text-primary")}
@@ -1147,12 +1164,12 @@
       <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("eye", "size-4")}Before ${esc(firstName(MATCH.name))} sees anything</p>
       <h2 class="font-serif text-3xl leading-tight">Your Mindset brief</h2>
       <p class="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">Marcus wrote this from your conversation. It’s the only thing from the call he’ll share with ${esc(firstName(MATCH.name))}. Read it, then approve it or suggest a change.</p>
-      <p class="k-one-way mt-3">${icon("send", "size-4")}<span>If you suggest a change, Marcus adds your note to the brief as a change you asked for. He won’t reply unless you reach out first, so you and ${esc(firstName(MATCH.name))} can talk it through.</span></p>
+      <p class="k-one-way mt-3">${icon("send", "size-5")}<span><strong>If you suggest a change:</strong> ${esc(firstName(MATCH.name))} sees Marcus’s brief <em>and</em> your note, marked as written by you. Marcus doesn’t rewrite the brief or reply unless you reach out first.</span></p>
       <div class="mt-6 rounded-xl border-l-4 border-brass bg-secondary/50 p-6">
         <div class="mb-4 flex items-center justify-between text-xs text-muted-foreground"><span class="font-medium uppercase tracking-[0.14em]">Mindset brief · ${esc(a.name)}</span><span>Prepared by ${esc(PSYCH.name)}</span></div>
         <ul class="flex flex-col gap-4">${points.map((p) => `<li class="flex gap-4">${iconTile(p.ic)}<div><p class="font-medium">${esc(p.title)}</p><p class="mt-0.5 text-sm leading-relaxed text-muted-foreground">${esc(p.text)}</p></div></li>`).join("")}</ul>
       </div>
-      ${b.noteSent ? `<p class="mt-4 flex items-center gap-2 text-sm text-primary">${icon("check", "size-4")}Marcus has your note. He’ll add it to the brief as a change you asked for, and won’t reply unless you reach out first.</p>` : ""}
+      ${b.noteSent ? `<p class="mt-4 flex items-center gap-2 text-sm text-primary">${icon("check", "size-4")}Got it. ${esc(firstName(MATCH.name))} will see your note next to Marcus’s brief, marked as written by you.</p>` : ""}
       ${b.editing ? `<div class="mt-6 flex flex-col gap-2"><label for="brief-note" class="text-sm font-medium">What should Marcus change?</label>
         <textarea id="brief-note" rows="3" class="${INPUT} resize-none" placeholder="e.g. I’d describe myself as more collaborative than async-first.">${esc(b.note)}</textarea>
         <div class="flex justify-end gap-3">${button({ variant: "outline", className: "h-10 rounded-full px-4", attrs: 'data-action="brief-cancel"', content: "Cancel" })}${button({ className: "h-10 rounded-full px-4", attrs: 'data-action="brief-send"', content: "Send to Marcus" })}</div></div>` : ""}
@@ -1166,7 +1183,7 @@
   }
   // "Not feeling it?" — ends the introduction and goes to the homepage (brief and final page)
   function endIntroLink() {
-    return `<p class="mt-5 text-sm text-muted-foreground">Not feeling it with ${esc(firstName(MATCH.name))}? <button type="button" data-action="modal" data-modal="end-intro" class="underline decoration-dotted underline-offset-4 hover:text-foreground">End this introduction</button></p>`;
+    return `<p class="mt-5 text-sm text-muted-foreground">Not the right fit? <button type="button" data-action="modal" data-modal="end-intro" class="underline decoration-dotted underline-offset-4 hover:text-foreground">Let Marcus know</button></p>`;
   }
 
   /* ---------- Booking calendar (steps 5 & 6) ---------- */

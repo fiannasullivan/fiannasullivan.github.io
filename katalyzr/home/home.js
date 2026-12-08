@@ -1,5 +1,5 @@
 /* Katalyzr homepage — applicant side only for now (the hiring manager side comes later).
-   Layout follows Fianna's sketch: CSG header and four tiles (Your Matches, Your Introductions,
+   Layout follows Fianna's sketch: CSG header and four tiles (Your Matches, Episodes,
    Your Profile, Settings). Each sub-page has a Home button to come back. Same branding as Prototype 3.
    Opened from the end of Prototype 3 with ?stage=introduced, it shows the introduction as complete.
    Rules from the INFO 490 brief: invite-only, no browsing jobs or applicants, matches are made
@@ -61,7 +61,7 @@
       : { title: "Introduction with Elena", note: "Scheduled after your conversation with Marcus" },
   ];
 
-  // Past matches (sample). Jordan opted in to keeping match history, so they show in Your Matches and Your Introductions.
+  // Past matches (sample). Jordan opted in to keeping match history, so they show in Your Matches and Episodes.
   const PAST_MATCHES = [
     {
       id: "daniel", status: "ended", when: "Aug 2026",
@@ -137,7 +137,7 @@
 
   /* ---------- State ---------- */
   const state = {
-    view: "home", // "home" | "matches" | "introductions" | "profile" | "settings"
+    view: "home", // "home" | "matches" | "episodes" | "profile" | "settings"
     card: loadCard(), // the applicant's saved card
     edit: null, // Your Profile: a draft copy of the card while editing, or null
     editErrors: false, // show what's missing after a failed save
@@ -145,7 +145,7 @@
     savedNote: false, // "Card saved" notice
     photoError: "", // shown if an uploaded photo can't be read
     settings: { email: true, keepHistory: true, keepCard: true }, // testers start opted in to keeping match history
-    open: { matches: null, introductions: null }, // which match row is expanded on each page
+    open: { matches: null }, // which match row is expanded in Your Matches
     modal: null, // "optout"
     optedOut: false,
   };
@@ -180,6 +180,10 @@
     bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
     "circle-check": '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
     "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+    headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+    "file-text": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+    "notebook-pen": '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
     puzzle: '<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>',
     compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
     smile: '<path d="M15 10V9"/><path d="M16.472 15a6 6 0 0 1-8.943 0"/><path d="M9 10V9"/><circle cx="12" cy="12" r="10"/>',
@@ -223,7 +227,7 @@
     return `<div class="${cx("k-row", open && "is-open")}">
       <button type="button" class="k-row-head" data-action="row" data-page="${page}" data-id="${m.id}" aria-expanded="${open}">
         ${avatar(p, "k-row-avatar")}
-        <span class="k-row-main"><span class="k-row-name">${esc(p.name)}</span><span class="k-row-sub">${esc([p.role, p.company].filter(Boolean).join(" · "))}</span></span>
+        <span class="k-row-main"><span class="k-row-name">${esc(p.name)}</span><span class="k-row-sub">${esc([p.role, p.company].filter(Boolean).join(" · "))}</span>${page === "matches" && m.isCurrent ? `<span class="k-row-next">${icon("calendar-check", "size-3.5")}${esc(nextStatus())}</span>` : ""}</span>
         ${page === "matches" ? `<span class="k-fit-pill" title="Mindset fit">${fitScore(p)}% fit</span>` : ""}
         <span class="k-row-when">${esc(m.when)}</span>
         <span class="k-status is-${m.status}">${STATUS[m.status]}</span>
@@ -285,9 +289,7 @@
         <h1>Welcome back${first(me().name) ? ", " + esc(first(me().name)) : ""}.</h1></div>
       <div class="k-tiles">
         ${tile("matches", "heart", "Your Matches", `Your current match is ${esc(other.name)}${other.company ? `, ${esc(other.company)}` : ""}.`, "See why you were matched", state.settings.keepHistory ? `1 current · ${PAST_MATCHES.length} past` : "1 current")}
-        ${INTRODUCED
-          ? tile("introductions", "send", "Your Introductions", `You and ${esc(first(other.name))} have been introduced.`, "See all 7 steps", "Complete")
-          : tile("introductions", "send", "Your Introductions", esc(current.title + "."), esc(current.note), `Step ${stepNo} of ${JOURNEY.length}`)}
+        ${tile("episodes", "headphones", "Episodes", `Get to know hiring managers through their ${PODCAST} episode, starting with ${esc(first(other.name))}’s.`, "Listen or skim", state.settings.keepHistory ? `${1 + PAST_MATCHES.length} episodes` : "1 episode")}
         ${tile("profile", "profile-card", "Your Profile", "The card your match sees first: how you think and work, not a résumé.", "View your card", "Complete")}
         ${tile("settings", "settings", "Settings", "Notifications, what Katalyzr keeps, and opting out.", "Manage settings", "")}
       </div>
@@ -320,25 +322,42 @@
       ${homeTile()}`;
   }
 
-  function introductionsPage() {
+  // Short "where things stand" line for the current match (shown in Your Matches)
+  function nextStatus() {
+    if (INTRODUCED) return `You’ve been introduced to ${first(them().name)}`;
+    const next = JOURNEY.find((s) => s.current) || JOURNEY.find((s) => !s.done);
+    return next ? `Next: ${next.title.replace("Conversation with", "your conversation with")} · ${next.note.replace(/^Scheduled · /, "")}` : "";
+  }
+
+  // Episodes: each match's Uncommon Operator episode, current match first.
+  // Prototype: the transcript, download and notes icons show what they are but don't do anything yet.
+  const EPISODE_LENGTHS = { elena: "58 min", daniel: "51 min", sofia: "46 min" };
+  function episodesPage() {
     const [current, ...past] = allMatches();
-    const timeline = (steps) => `<ol class="k-timeline">${steps.map((s, i) => {
-      const status = s.ended ? "is-ended" : s.done ? "is-done" : s.current ? "is-current" : "is-upcoming";
-      return `<li class="k-step ${status}"><span class="k-dot">${s.ended ? icon("x") : s.done ? icon("check") : i + 1}</span><div><p class="k-step-title">${esc(s.title)}</p><p class="k-step-note">${esc(s.note)}</p></div></li>`;
-    }).join("")}</ol>`;
-    const next = INTRODUCED
-      ? `<p class="k-panel-title">${icon("circle-check")}Where things stand</p>
-          <div class="flex items-center gap-3">${avatar(HIRING_MANAGER, "size-12 rounded-full")}<div><p class="font-semibold">You’ve been introduced to Elena</p><p class="text-sm text-muted-foreground">You now have each other’s details</p></div></div>
-          <p class="mt-4 text-sm text-muted-foreground">Whatever happens next is between the two of you. Marcus is around if you’d like a sounding board.</p>`
-      : `<p class="k-panel-title">${icon("calendar-check")}Next up</p>
-          <div class="flex items-center gap-3">${avatar(PSYCH, "size-12 rounded-full")}<div><p class="font-semibold">Your conversation with Dr. Marcus Hale</p><p class="text-sm text-muted-foreground">Thu, Nov 12 · 2:00 PM · in Katalyzr</p></div></div>
-          <p class="mt-4 text-sm text-muted-foreground">Not a test: Marcus is your advocate. Afterwards you approve the Mindset brief he shares with Elena.</p>`;
-    const body = (m) => `<div class="k-row-steps">${m.outcome ? `<p class="mb-4 text-sm text-muted-foreground">${esc(m.outcome)}</p>` : ""}${timeline(m.steps)}</div>`;
-    return `${subHeading("send", "Your introductions", "Your Introductions", INTRODUCED ? "Your introduction to Elena is complete: two conversations, start to finish." : "Where your introduction to Elena stands. Two conversations, then you’re done.")}
-      <div class="k-panel" style="margin-bottom:2rem">${next}</div>
-      <p class="k-list-title">Current introduction</p>
-      <div class="k-list">${matchRow("introductions", current, body(current))}</div>
-      ${state.settings.keepHistory && past.length ? `<p class="k-list-title">Past introductions · ${past.length}</p><div class="k-list">${past.map((m) => matchRow("introductions", m, body(m))).join("")}</div>` : ""}
+    const tools = `<div class="k-tools" aria-label="Episode tools">
+        <button type="button" class="k-tool" data-tip="Read the transcript" aria-label="Read the transcript">${icon("file-text", "size-4")}</button>
+        <button type="button" class="k-tool" data-tip="Download the episode" aria-label="Download the episode">${icon("download", "size-4")}</button>
+        <button type="button" class="k-tool" data-tip="Jot down quick notes" aria-label="Jot down quick notes">${icon("notebook-pen", "size-4")}</button>
+      </div>`;
+    const episode = (m) => {
+      const p = m.person, len = EPISODE_LENGTHS[m.id] || "About an hour";
+      return `<div class="k-episode${m.isCurrent ? " is-current" : ""}">
+        ${avatar(p, "k-row-avatar")}
+        <div class="k-episode-main">
+          <p class="k-episode-show">${icon("headphones", "size-3.5")}${PODCAST} · ${esc(len)}</p>
+          <p class="k-episode-title">${p.mindset ? `“${esc(String(p.mindset).replace(/[.”"]+$/, ""))}”` : esc(p.name)}</p>
+          <p class="k-row-sub">${esc(p.name)}${p.company ? ` · ${esc(p.company)}` : ""}${m.isCurrent ? " · your current match" : ` · past match, ${esc(m.when)}`}</p>
+        </div>
+        ${tools}
+      </div>`;
+    };
+    return `${subHeading("headphones", "Episodes", "Episodes", `Every hiring manager you’re matched with has been on Karrie’s ${PODCAST} podcast. Listen to the whole episode, or skim the transcript and notes. Your place is saved.`)}
+      <p class="k-list-title">Your current match</p>
+      ${episode(current)}
+      <p class="k-list-title">From past matches${state.settings.keepHistory ? ` · ${past.length}` : ""}</p>
+      ${state.settings.keepHistory
+        ? (past.length ? past.map(episode).join("") : `<div class="k-empty">${icon("headphones", "size-6")}<p>Episodes from past matches will show up here.</p></div>`)
+        : `<div class="k-empty">${icon("lock", "size-6")}<p>Katalyzr only keeps past matches if you opt in.</p><button type="button" class="k-link" data-action="view" data-view="settings">Turn on match history in Settings</button></div>`}
       ${homeTile()}`;
   }
 
@@ -470,7 +489,7 @@
 
   /* ---------- Render ---------- */
   const root = document.getElementById("root");
-  const PAGES = { home: homePage, matches: matchesPage, introductions: introductionsPage, profile: profilePage, settings: settingsPage };
+  const PAGES = { home: homePage, matches: matchesPage, episodes: episodesPage, profile: profilePage, settings: settingsPage };
   function render() {
     const active = document.activeElement, focusId = active && active.id;
     let s1 = null, s2 = null;
@@ -552,7 +571,7 @@
       state.optedOut = d.optedOut === true;
       if (!reload) return;
       if (PAGES[d.view]) state.view = d.view;
-      if (d.open && typeof d.open === "object") state.open = { matches: typeof d.open.matches === "string" ? d.open.matches : null, introductions: typeof d.open.introductions === "string" ? d.open.introductions : null };
+      if (d.open && typeof d.open === "object") state.open = { matches: typeof d.open.matches === "string" ? d.open.matches : null };
       if (d.edit && typeof d.edit === "object" && state.view === "profile") state.edit = cleanCard(d.edit);
     } catch (e) { console.warn("Katalyzr: couldn't restore the saved page, starting at home.", e); }
   }
@@ -567,7 +586,7 @@
     const d = el.dataset;
     switch (d.action) {
       case "sign-out": saveView(); if (ACC) ACC.signOut(); location.href = "../applicant/"; return;
-      case "view": state.view = d.view; state.edit = null; state.savedNote = false; state.open = { matches: null, introductions: null }; render(); return window.scrollTo({ top: 0 });
+      case "view": state.view = d.view; state.edit = null; state.savedNote = false; state.open = { matches: null }; render(); return window.scrollTo({ top: 0 });
       case "edit-start": state.edit = cleanCard(JSON.parse(JSON.stringify(state.card))); state.editErrors = false; state.chipDrafts = {}; state.savedNote = false; render(); return window.scrollTo({ top: 0 });
       case "edit-cancel": state.edit = null; render(); return window.scrollTo({ top: 0 });
       case "sample-photo": state.edit.photo = APPLICANT.photo; state.photoError = ""; return render();

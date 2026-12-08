@@ -167,3 +167,17 @@
 /* Home button at the top right of every sub-page, including the card editor */
 .k-header-home { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 999px; border: 1px solid var(--csg-indigo); background: var(--card); color: var(--csg-indigo-deep); font-size: 0.85rem; font-weight: 600; }
 .k-header-home:hover { background: var(--csg-lavender); }
+/* Your Matches: short "where things stand" line on the current match */
+.k-row-next { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.2rem; font-size: 0.85rem; font-weight: 600; color: var(--csg-indigo); }
+/* Episodes page */
+.k-episode { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; margin-bottom: 0.75rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+.k-episode.is-current { border: 2px solid var(--csg-indigo); }
+.k-episode-main { flex: 1; min-width: 0; }
+.k-episode-show { display: flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--csg-indigo); }
+.k-episode-title { margin-top: 0.2rem; font-size: 1.1rem; font-weight: 600; line-height: 1.35; }
+.k-tools { display: flex; gap: 0.5rem; flex-shrink: 0; }
+/* Episode tools: icon buttons with a label that pops up on hover or keyboard focus (prototype: no action yet) */
+.k-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; border: 1px solid var(--csg-lavender-line, #d8d6ea); background: var(--card); color: var(--csg-indigo); cursor: pointer; }
+.k-tool:hover, .k-tool:focus-visible { background: var(--csg-lavender); border-color: var(--csg-indigo); outline: none; }
+.k-tool::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--csg-navy); color: #fff; font-size: 0.75rem; padding: 0.35rem 0.6rem; border-radius: 0.4rem; opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 20; }
+.k-tool:hover::after, .k-tool:focus-visible::after { opacity: 1; }

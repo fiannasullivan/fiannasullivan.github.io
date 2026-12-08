@@ -154,7 +154,7 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .k-time-note { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.95rem; color: var(--csg-gray); background: var(--csg-lavender); border-radius: 0.75rem; padding: 0.75rem 1rem; }
 .k-time-note svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--csg-indigo); }
 /* Card builder: one-line hint under each chip group, LinkedIn start box, "only form" note */
-.k-chip-desc { margin-top: 0.15rem; font-size: 0.8rem; color: var(--muted-foreground); }
+.k-chip-desc { margin-top: 0.15rem; font-size: 0.875rem; color: var(--muted-foreground); }
 .k-li-start { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-radius: 0.9rem; background: var(--csg-lavender); border: 1px solid var(--csg-lavender-line); }
 .k-only-form { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.9rem; color: var(--csg-gray); margin-bottom: -0.75rem; }
 .k-only-form svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--csg-indigo); }
@@ -169,7 +169,22 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .k-length { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem; border-radius: 999px; background: var(--csg-lavender); color: var(--csg-indigo-deep); font-size: 0.9rem; font-weight: 600; }
 .k-call-length { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; color: rgba(255, 255, 255, 0.85); }
 /* Mindset brief: one-way note explanation and the prototype "brief is ready" email */
-.k-one-way { display: flex; align-items: flex-start; gap: 0.5rem; max-width: 42rem; font-size: 0.875rem; line-height: 1.5; color: var(--csg-gray); background: var(--csg-lavender); border-radius: 0.75rem; padding: 0.75rem 1rem; }
+.k-one-way { display: flex; align-items: flex-start; gap: 0.6rem; max-width: 46rem; font-size: 1rem; line-height: 1.55; color: var(--csg-gray); background: var(--csg-lavender); border-radius: 0.75rem; padding: 0.75rem 1rem; }
 .k-one-way svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--csg-indigo); }
 .k-mock-email { max-width: 34rem; border: 1px dashed var(--csg-lavender-line); border-radius: 1rem; padding: 1.25rem 1.5rem; background: #fbfbfe; }
 .k-mock-email-label { display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 0.6rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--csg-indigo); }
+/* Starting page: note from Karrie, "How did we find you?" shown on the page, time on each step */
+.k-inviter { display: flex; align-items: flex-start; gap: 1rem; max-width: 36rem; padding: 1rem 1.25rem; border-radius: 1rem; background: var(--card); border: 1px solid var(--border); }
+.k-inviter-photo { width: 4rem; height: 4rem; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
+.k-how-found { max-width: 36rem; padding: 0.9rem 1.25rem; border-radius: 1rem; background: var(--csg-lavender); }
+.k-how-found li { display: flex; align-items: flex-start; gap: 0.5rem; }
+.k-how-found li svg { flex-shrink: 0; margin-top: 0.25rem; color: var(--csg-indigo); }
+.k-step-time { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.5rem; font-size: 0.8rem; font-weight: 600; color: var(--csg-indigo); }
+/* Progress bar: steps you've reached before but aren't on now stay clickable, in light purple */
+.k-step-visited { background: #e4e3f5 !important; border-color: #b9b6e0 !important; color: var(--csg-indigo-deep) !important; }
+.k-line-visited { background: #b9b6e0; }
+/* Bigger small text (testers said it was too small) */
+.text-xs { font-size: 0.8125rem !important; line-height: 1.2rem !important; }
+.text-sm { font-size: 0.9375rem !important; line-height: 1.4rem !important; }
+.text-\[11px\] { font-size: 0.75rem !important; }
+.text-\[10px\] { font-size: 0.6875rem !important; }
