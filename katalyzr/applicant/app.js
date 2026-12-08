@@ -1151,12 +1151,22 @@
     const shared = [...c.values, ...c.workingStyle];
     // Prototype only: Marcus gets one working style and one personality trait wrong on purpose,
     // so testers have something real to push back on (Task 2). It only uses what's on their card otherwise.
-    const wrongStyle = WORKING_STYLES.find((w) => !a.workingStyle.includes(w));
-    const wrongTrait = PERSONALITIES.find((p) => !a.personality.includes(p));
-    const briefStyle = [...a.workingStyle.slice(0, Math.max(1, a.workingStyle.length - 1)), wrongStyle].filter(Boolean);
-    const briefPersonality = [...a.personality.slice(0, Math.max(1, a.personality.length - 1)), wrongTrait].filter(Boolean);
+    // Prototype only: Marcus gets "How they work" completely wrong on purpose (the opposite of what the
+    // tester picked on their card), so testers have something real to push back on in Task 2.
+    const OPPOSITE_STYLE = {
+      "Async-first": "talking everything through live, in meetings", "Written decisions": "deciding out loud and skipping the write-up",
+      "Deep work blocks": "constant interruptions and quick switching", "High autonomy": "close direction and frequent check-ins",
+      "Highly collaborative": "working alone, with little input from others", "In-person energy": "fully remote, heads-down work",
+    };
+    const OPPOSITE_TRAIT = {
+      Direct: "holds back their opinions", Warm: "keeps people at arm’s length", "Calm under pressure": "gets rattled under pressure",
+      Curious: "prefers to stick with what they know", Playful: "keeps things strictly serious", Restless: "is happy to keep things as they are",
+      Reflective: "acts first and thinks later",
+    };
+    const wrongStyle = OPPOSITE_STYLE[a.workingStyle.find((w) => OPPOSITE_STYLE[w])] || "having every step decided for them";
+    const wrongTrait = OPPOSITE_TRAIT[a.personality.find((t) => OPPOSITE_TRAIT[t])] || "avoids saying what they think";
     const points = [
-      { ic: "compass", title: `How ${first} works`, text: `Does their best work with ${join(lower(briefStyle))}. Comes across as ${join(lower(briefPersonality))}.` },
+      { ic: "compass", title: `How ${first} works`, text: `Does their best work with ${wrongStyle}, and ${wrongTrait}.` },
       { ic: "lightbulb", title: "What drives them", text: a.mindset ? `“${a.mindset}” — ${first} came back to this idea several times in our conversation.` : "A clear sense of why they do the work they do." },
       { ic: "handshake", title: `Where you two will click`, text: shared.length ? `You both care about ${join(lower(shared))}. Expect a conversation that gets specific fast.` : "Different strengths that complement each other well." },
     ];
