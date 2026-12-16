@@ -188,3 +188,18 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .text-sm { font-size: 0.9375rem !important; line-height: 1.4rem !important; }
 .text-\[11px\] { font-size: 0.75rem !important; }
 .text-\[10px\] { font-size: 0.6875rem !important; }
+/* HW8: podcast page says up top that a transcript, download and notes are available (no tester noticed the icons) */
+.k-episode-options { display: flex; align-items: center; gap: 0.4rem; max-width: 24rem; padding: 0.65rem 1rem; border-radius: 0.9rem; background: var(--csg-lavender); border: 1px solid var(--csg-lavender-line); color: var(--csg-indigo-deep); font-size: 0.9375rem; line-height: 1.4; text-align: left; }
+.k-episode-options svg { flex-shrink: 0; color: var(--csg-indigo); }
+.k-episode-options span { margin-left: 0.25rem; }
+.k-episode-options strong { font-weight: 600; }
+/* HW8: Mindset brief asks "Does it sound like you?" on each point */
+.k-brief-ask { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 1rem; font-size: 0.9375rem; font-weight: 600; color: var(--csg-indigo-deep); }
+.k-brief-check { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.75rem; border-radius: 999px; border: 1px solid var(--csg-lavender-line); background: var(--card); color: var(--csg-gray); font-size: 0.8125rem; cursor: pointer; }
+.k-brief-check:hover, .k-brief-check:focus-visible { border-color: var(--csg-indigo); color: var(--csg-indigo-deep); outline: none; }
+.k-brief-check.is-yes { background: var(--csg-lavender); border-color: var(--csg-indigo); color: var(--csg-indigo-deep); font-weight: 600; }
+.k-brief-check.is-no { background: #fff4e5; border-color: #d98a1e; color: #8a4b00; font-weight: 600; }
+.k-brief-flagged { margin: -0.5rem; padding: 0.5rem; border-radius: 0.75rem; background: #fffaf2; }
+/* HW8: way out after the episode, before meeting Marcus */
+.k-end-early { display: flex; align-items: flex-start; gap: 0.5rem; max-width: 46rem; margin: -1rem 0 2rem; font-size: 0.9375rem; line-height: 1.5; color: var(--csg-gray); }
+.k-end-early svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--csg-indigo); }

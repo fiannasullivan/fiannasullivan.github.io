@@ -157,7 +157,7 @@
     account: blankAccount(),
     player: { time: 0, playing: false, speed: 1, chaptersOpen: false },
     call: { joined: false, ended: false, seconds: 0, mic: true, cam: true, captions: true },
-    brief: { approved: false, editing: false, note: "", noteSent: false, ready: false }, // step 5: the Mindset brief the applicant approves
+    brief: { approved: false, editing: false, note: "", noteSent: false, ready: false, checks: {} }, // step 5: the Mindset brief the applicant approves
   };
   function blankAccount() { return { signedIn: false, username: "", password: "", confirm: "", show: false, errors: {}, checking: false }; }
   function freshLinkedIn() { return { url: "", status: "idle", error: "", imported: false, result: null }; }
@@ -198,7 +198,7 @@
       step: state.step, episodeListened: state.episodeListened, flipped: state.flipped, furthest: state.furthest,
       linkedin: { url: state.linkedin.url, imported: state.linkedin.imported, result: state.linkedin.result },
       booking: state.booking, optedOut: state.optedOut, optOutReason: state.optOutReason,
-      brief: { approved: state.brief.approved, note: state.brief.note, noteSent: state.brief.noteSent, ready: state.brief.ready },
+      brief: { approved: state.brief.approved, note: state.brief.note, noteSent: state.brief.noteSent, ready: state.brief.ready, checks: state.brief.checks },
       callEnded: state.call.ended, episodeTime: state.player.time,
     };
     try { ACC.STORE.setItem(saveKey(), JSON.stringify(data)); } catch (e) { /* storage unavailable */ }
@@ -229,7 +229,7 @@
       }
       state.optedOut = d.optedOut === true;
       state.optOutReason = str(d.optOutReason);
-      if (d.brief && typeof d.brief === "object") state.brief = { approved: d.brief.approved === true, editing: false, note: str(d.brief.note), noteSent: d.brief.noteSent === true, ready: d.brief.ready === true || d.brief.approved === true };
+      if (d.brief && typeof d.brief === "object") state.brief = { approved: d.brief.approved === true, editing: false, note: str(d.brief.note), noteSent: d.brief.noteSent === true, ready: d.brief.ready === true || d.brief.approved === true, checks: cleanChecks(d.brief.checks) };
       state.call.ended = d.callEnded === true && state.step === "psychologist";
       const t = Number(d.episodeTime);
       if (state.step === "episode" && t > 0) state.player.time = Math.min(EPISODE_LENGTH, t);
@@ -237,6 +237,12 @@
       console.warn("Katalyzr: couldn't restore saved progress, starting fresh.", e);
     }
     return true;
+  }
+  // Saved answers to "Does it sound like you?" on the Mindset brief: { "0": "yes" | "no", ... }
+  function cleanChecks(c) {
+    const out = {};
+    if (c && typeof c === "object") for (const k of ["0", "1", "2"]) if (c[k] === "yes" || c[k] === "no") out[k] = c[k];
+    return out;
   }
   function clearProgress() { try { ACC.STORE.removeItem(saveKey()); } catch (e) { /* storage unavailable */ } }
 
@@ -263,7 +269,7 @@
   // Puts the invitation back at the start (keepCard: keep the tester's card, e.g. "Back to the first match")
   function freshJourney(keepCard) {
     state.step = "welcome"; state.flipped = false; state.optedOut = false; state.optOutReason = ""; state.episodeListened = false; state.furthest = 0;
-    state.brief = { approved: false, editing: false, note: "", noteSent: false, ready: false };
+    state.brief = { approved: false, editing: false, note: "", noteSent: false, ready: false, checks: {} };
     state.booking = freshBookings(); state.modal = null;
     if (!keepCard) { state.applicant = freshCard(me()); state.linkedin = freshLinkedIn(); }
   }
@@ -806,6 +812,15 @@
           ${button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: 'data-action="close-modal"', content: "Keep going" })}
           ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="end-intro"', content: icon("house", "size-4") + "Tell Marcus and go home" })}
         </div>`;
+    } else if (state.modal === "end-early") {
+      const hm = firstName(MATCH.name);
+      body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">Before you meet Marcus</p>
+        <h2 id="modal-title" class="font-serif text-3xl leading-tight">End this introduction?</h2>
+        <p class="mt-3 text-base leading-relaxed text-muted-foreground">That’s okay. You won’t meet Marcus or ${esc(hm)}, and we’ll let ${esc(hm)} know kindly. We’ll keep looking for a better match, and your card stays on your homepage.</p>
+        <div class="mt-8 flex items-center justify-end gap-3 border-t pt-5">
+          ${button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: 'data-action="close-modal"', content: "Keep going" })}
+          ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="end-intro"', content: icon("house", "size-4") + "End it and go home" })}
+        </div>`;
     } else if (state.modal === "optout") {
       const reasons = ["I’m not looking for a new role right now", "I don’t want to be contacted", "This isn’t the right fit for me", "Something else"];
       body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">Opt out</p>
@@ -1046,6 +1061,7 @@
       ${threeColumns(
         profileCard(state.applicant, { label: "You", highlight: c.highlight }),
         `<div class="flex h-full flex-col items-center gap-5 pt-4 text-center">
+          <p class="k-episode-options" role="note">${icon("file-text", "size-4")}${icon("download", "size-4")}${icon("notebook-pen", "size-4")}<span><strong>Short on time?</strong> You can read the transcript, download the episode or take notes. The buttons are right under the player.</span></p>
           <span class="flex size-14 items-center justify-center rounded-full bg-accent">${icon("headphones", "size-6 text-accent-foreground")}</span>
           <div class="max-w-xs space-y-3">
             <p class="font-serif text-2xl leading-snug text-balance">Listen for how she thinks, not what she knows.</p>
@@ -1170,6 +1186,7 @@
       { ic: "lightbulb", title: "What drives them", text: a.mindset ? `“${a.mindset}” — ${first} came back to this idea several times in our conversation.` : "A clear sense of why they do the work they do." },
       { ic: "handshake", title: `Where you two will click`, text: shared.length ? `You both care about ${join(lower(shared))}. Expect a conversation that gets specific fast.` : "Different strengths that complement each other well." },
     ];
+    const allChecked = points.every((_, i) => b.checks[i] === "yes" || b.checks[i] === "no");
     return `<section aria-label="Your Mindset brief" class="${cx("rounded-2xl border bg-card p-8", anim("animate-in fade-in duration-500"))}">
       <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("eye", "size-4")}Before ${esc(firstName(MATCH.name))} sees anything</p>
       <h2 class="font-serif text-3xl leading-tight">Your Mindset brief</h2>
@@ -1177,7 +1194,13 @@
       <p class="k-one-way mt-3">${icon("send", "size-5")}<span><strong>If you suggest a change:</strong> ${esc(firstName(MATCH.name))} sees Marcus’s brief <em>and</em> your note, marked as written by you. Marcus doesn’t rewrite the brief or reply unless you reach out first.</span></p>
       <div class="mt-6 rounded-xl border-l-4 border-brass bg-secondary/50 p-6">
         <div class="mb-4 flex items-center justify-between text-xs text-muted-foreground"><span class="font-medium uppercase tracking-[0.14em]">Mindset brief · ${esc(a.name)}</span><span>Prepared by ${esc(PSYCH.name)}</span></div>
-        <ul class="flex flex-col gap-4">${points.map((p) => `<li class="flex gap-4">${iconTile(p.ic)}<div><p class="font-medium">${esc(p.title)}</p><p class="mt-0.5 text-sm leading-relaxed text-muted-foreground">${esc(p.text)}</p></div></li>`).join("")}</ul>
+        <p class="k-brief-ask">${icon("circle-help", "size-4")}Read each point. Does it sound like you?</p>
+        <ul class="flex flex-col gap-4">${points.map((p, i) => {
+          const ans = b.checks[i];
+          const yes = `<button type="button" class="${cx("k-brief-check", ans === "yes" && "is-yes")}" data-action="brief-check" data-i="${i}" data-ans="yes" aria-pressed="${ans === "yes"}">${icon("check", "size-3.5")}Sounds like me</button>`;
+          const no = `<button type="button" class="${cx("k-brief-check", ans === "no" && "is-no")}" data-action="brief-check" data-i="${i}" data-ans="no" data-title="${esc(p.title)}" aria-pressed="${ans === "no"}">${icon("x", "size-3.5")}Not quite</button>`;
+          return `<li class="${cx("flex gap-4", ans === "no" && "k-brief-flagged")}">${iconTile(p.ic)}<div class="flex-1"><p class="font-medium">${esc(p.title)}</p><p class="mt-0.5 text-sm leading-relaxed text-muted-foreground">${esc(p.text)}</p><div class="mt-2 flex items-center gap-2">${yes}${no}</div></div></li>`;
+        }).join("")}</ul>
       </div>
       ${b.noteSent ? `<p class="mt-4 flex items-center gap-2 text-sm text-primary">${icon("check", "size-4")}Got it. ${esc(firstName(MATCH.name))} will see your note next to Marcus’s brief, marked as written by you.</p>` : ""}
       ${b.editing ? `<div class="mt-6 flex flex-col gap-2"><label for="brief-note" class="text-sm font-medium">What should Marcus change?</label>
@@ -1186,12 +1209,16 @@
       <div class="mt-6 flex items-center justify-between border-t pt-6">
         ${b.approved
           ? `<p class="flex items-center gap-2 text-sm font-medium text-primary">${icon("circle-check", "size-5")}Approved and shared with ${esc(firstName(MATCH.name))}.</p>${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="goto" data-step="hiring-manager"', content: `Continue to meet ${esc(firstName(MATCH.name))}` + icon("arrow-right", "size-4") })}`
-          : `${b.editing ? "<span></span>" : `<button type="button" data-action="brief-edit" class="text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Suggest a change</button>`}${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="brief-approve"', content: icon("check", "size-4") + (b.noteSent ? "Approve with my note" : `Approve & share with ${esc(firstName(MATCH.name))}`) })}`}
+          : `${b.editing ? "<span></span>" : `<button type="button" data-action="brief-edit" class="text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Suggest a change</button>`}${button({ size: "lg", className: cx("h-11 gap-2 rounded-full px-5", allChecked && "csg-cta"), attrs: `data-action="brief-approve"${allChecked ? "" : ' disabled title="Check each point first"'}`, content: icon("check", "size-4") + (!allChecked ? "Check each point first" : b.noteSent ? "Approve with my note" : `Approve & share with ${esc(firstName(MATCH.name))}`) })}`}
       </div>
       ${endIntroLink()}
     </section>`;
   }
   // "Not feeling it?" — ends the introduction and goes to the homepage (brief and final page)
+  // After the episode, before meeting Marcus: a way out without talking to anyone first
+  function endEarlyLink() {
+    return `<p class="k-end-early">${icon("log-out", "size-4")}<span>Heard the episode and don’t think ${esc(firstName(MATCH.name))} is right for you? You don’t have to meet Marcus. <button type="button" data-action="modal" data-modal="end-early" class="font-medium underline decoration-dotted underline-offset-4 hover:text-foreground">End this introduction</button></span></p>`;
+  }
   function endIntroLink() {
     return `<p class="mt-5 text-sm text-muted-foreground">Not the right fit? <button type="button" data-action="modal" data-modal="end-intro" class="underline decoration-dotted underline-offset-4 hover:text-foreground">Let Marcus know</button></p>`;
   }
@@ -1287,6 +1314,7 @@
     return `<div>
       <div class="flex items-end justify-between">${pageHeading({ eyebrow: cfg.eyebrow, title: esc(cfg.title), description: cfg.description })}${goBetween(state.call.joined, "mb-8")}</div>
       ${kind === "psychologist" ? `<button type="button" data-action="modal" data-modal="why-psych" class="-mt-4 mb-8 inline-flex items-center gap-2 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("circle-help", "size-4")}Why talk to a psychologist first?</button>` : ""}
+      ${kind === "psychologist" && !state.call.joined && !state.call.ended ? endEarlyLink() : ""}
       <div class="grid grid-cols-[280px_minmax(0,1fr)] items-start gap-8">
         <aside aria-label="Who's here" class="flex flex-col gap-3">
           ${kind === "psychologist" ? advocateCard() : profileCard(MATCH, { label: "Your match", variant: "compact" })}
@@ -1572,6 +1600,17 @@
       case "brief-open": state.brief.ready = true; render(true); return window.scrollTo({ top: 0, behavior: "smooth" });
       case "end-intro": window.location.href = HOME_URL; return;
       case "brief-edit": state.brief.editing = true; render(); { const t = document.getElementById("brief-note"); if (t) t.focus(); } return;
+      case "brief-check": {
+        const b = state.brief, i = el.dataset.i;
+        b.checks = { ...b.checks, [i]: el.dataset.ans };
+        // "Not quite" opens the note to Marcus, started with the point they flagged
+        if (el.dataset.ans === "no" && !b.noteSent) {
+          b.editing = true;
+          if (!b.note.trim()) b.note = `“${el.dataset.title}” doesn’t sound like me: `;
+          render(); const t = document.getElementById("brief-note"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return;
+        }
+        return render();
+      }
       case "brief-cancel": state.brief.editing = false; return render();
       case "brief-send": if (!state.brief.note.trim()) return; state.brief.editing = false; state.brief.noteSent = true; return render();
       case "brief-approve": state.brief.approved = true; state.brief.editing = false; return render();
