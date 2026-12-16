@@ -638,6 +638,9 @@
         </div>
         <button type="submit" data-slot="button"${acc.checking ? " disabled" : ""} class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta mt-2 h-12 w-full gap-2 rounded-full text-base"))}">${acc.checking ? "Signing in…" : "Sign in" + icon("arrow-right", "size-4")}</button>
         <p class="text-center text-xs text-muted-foreground">Can’t find your invitation email? Contact Culminate Strategy Group.</p>
+        <div class="k-or"><span>or</span></div>
+        <button type="button" data-action="acc-guest" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.outline, BTN_SIZE.lg, "k-guest-btn h-12 w-full gap-2 rounded-full text-base"))}">${icon("user-round", "size-4")}Try it as a guest</button>
+        <p class="-mt-2 text-center text-xs text-muted-foreground">No invitation needed. You’ll see what an invited applicant sees.</p>
         <!-- Prototype only: fills Jordan's demo login from the invitation email. Remove for the final app. -->
         ${SHOW_DEMO_FILL ? `<button type="button" data-action="acc-fill" class="k-proto-skip self-center">${icon("sparkles", "size-3.5")}Prototype only · Fill as Jordan</button>` : ""}
       </form>
@@ -672,6 +675,10 @@
       return showErrors();
     }
     // Prototype: the password is checked, then cleared right away. Only the username is kept.
+    finishSignIn(account);
+  }
+  // After a good sign-in (password or "Try it as a guest"): open this person's invitation where they left off
+  function finishSignIn(account) {
     state.account = { ...blankAccount(), signedIn: true, username: account.username };
     ACC.signIn(account.username);
     freshJourney(false);
@@ -1552,6 +1559,7 @@
       case "goto": return goTo(el.dataset.step);
       case "restart": return restart();
       case "acc-show": state.account.show = !state.account.show; return render();
+      case "acc-guest": { const g = ACC.find("guest"); if (g) finishSignIn(g); return; }
       case "acc-fill": state.account = { ...state.account, username: DEMO_LOGIN.username, password: DEMO_LOGIN.password, errors: {} }; return render();
       case "sign-out": return signOut();
       case "retry": return render();

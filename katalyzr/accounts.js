@@ -24,6 +24,9 @@
     { username: "guest.302", tester: true, name: "", code: "KTZ-0506", salt: "08eb38031f96bb4d", hash: "383a42608124b3edba5ffb2f5f70a6927ace5394e90304671ff6e448887c1e39" },
     { username: "guest.401", tester: true, name: "", code: "KTZ-0507", salt: "600e27d6d00e05df", hash: "d89636805467d3f92d9ddfefa4db4e252fa018f2e062a5199847bf826e0937bc" },
     { username: "guest.402", tester: true, name: "", code: "KTZ-0508", salt: "264843e635c5c915", hash: "18a3cf0141684e957e83957fbda24bb087ea0c916a2c074b2faa44a385558eb3" },
+    // "Try it as a guest" on the sign-in page (HW8: the app link has to work with no login). No password, so it
+    // can't be used from the sign-in form; the step menu and sample shortcuts stay on so visitors can look around.
+    { username: "guest", guest: true, name: "", code: "KTZ-GUEST" },
   ];
   const DEMO = "jordan.ellis";
   const SESSION_KEY = "katalyzr-session-v1";
@@ -43,7 +46,7 @@
   // Resolves to the account if the username and password match, otherwise null
   async function check(username, password) {
     const a = find(username);
-    if (!a || !password) return null;
+    if (!a || !password || !a.hash) return null;
     return (await sha256(a.salt + ":" + password)) === a.hash ? a : null;
   }
 

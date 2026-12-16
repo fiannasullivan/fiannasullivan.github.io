@@ -203,3 +203,7 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 /* HW8: way out after the episode, before meeting Marcus */
 .k-end-early { display: flex; align-items: flex-start; gap: 0.5rem; max-width: 46rem; margin: -1rem 0 2rem; font-size: 0.9375rem; line-height: 1.5; color: var(--csg-gray); }
 .k-end-early svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--csg-indigo); }
+/* HW8: "Try it as a guest" on the sign-in page, so the app link works with no login */
+.k-or { display: flex; align-items: center; gap: 0.75rem; color: var(--csg-gray); font-size: 0.8125rem; }
+.k-or::before, .k-or::after { content: ""; flex: 1; height: 1px; background: var(--csg-lavender-line); }
+.k-guest-btn { border: 1.5px solid var(--csg-navy, #221f3b) !important; }
