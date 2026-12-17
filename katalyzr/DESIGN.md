@@ -1,6 +1,6 @@
 # Katalyzr design
 
-How Katalyzr looks, reads and behaves, and why. Follow this when you change anything a person sees. Most rules here came from user testing; the [changelog](CHANGELOG.md) row behind each one is in brackets.
+How Katalyzr looks, reads and behaves, and why. I designed Katalyzr as a prototype for Culminate Strategy Group (CSG) and tested it with three people in think-aloud sessions, changing it after each one. Most of the guidelines below came out of that testing. A number in brackets, like [23], points to the change in the [changelog](CHANGELOG.md) that led to it, along with the evidence behind it.
 
 ## Design values
 
@@ -40,7 +40,6 @@ Katalyzr uses Culminate Strategy Group's branding (`applicant/brand.css`).
 | Light panels | Lavender `#efeff6` | `--csg-lavender` |
 | Body text gray | `#565661` | `--csg-gray` |
 
-- **Main buttons are periwinkle, not coral or red.** Coral buttons looked like Zoom's red "Stop sharing" [20].
 - **Type:** Montserrat for headings, Carlito for body text. Small text was raised across the app because testers found it too small [25]. Keep anything people need to read at 13px or larger.
 - **Layout:** desktop only, at least 1200px wide, because people watch an hour-long episode and take video calls inside Katalyzr.
 
@@ -54,14 +53,18 @@ Katalyzr uses Culminate Strategy Group's branding (`applicant/brand.css`).
 - **Make people check, not just approve.** Each point of the Mindset brief asks "Does it sound like you?", and Approve stays locked until every point is answered [32].
 - **Label prototype shortcuts** ("Prototype only · Skip to time") in the dashed `k-proto-skip` style, so nobody mistakes them for the real product.
 
-## Writing
+## Writing: how I chose the wording
 
-- **Plain, warm and short.** Write like a person at CSG talking to someone they respect. No HR or recruiting jargon.
-- **Say "you" and name people:** "Elena," "Marcus," "Karrie," not "the hiring manager" or "the system."
-- **Don't call it a test or an interview gauntlet.** The psychologist "puts how you think into words," and is "not a test" [17].
-- **Explain the why before the ask**, for example why a psychologist comes first, and who sees your note to Marcus [27].
-- **"Card," not "profile" or "résumé."** Explain it the first time: "Tell us how you work" [12, 24].
-- Use sentence case for headings and buttons, and curly quotes and apostrophes (’ “ ”).
+This section explains my thinking behind the words in Katalyzr: the guidelines I followed when I wrote the app's text and rewrote it after each round of testing. It describes how the product talks to people. It isn't something people do in the app.
+
+The people reading Katalyzr's screens never applied for anything. They got an unexpected invitation, so every sentence had to make them feel respected rather than evaluated, and make clear what they were agreeing to.
+
+- **I kept it plain, warm and short.** I wrote as if someone at CSG were talking to a person they respect, and avoided HR and recruiting jargon. The first tester found the opening page overwhelming, so each round of changes cut words [11, 24].
+- **I used "you" and real names.** The app names the people involved instead of saying "the hiring manager" or "the system": Karrie Sullivan, CSG's CEO, who sends the invitation; Marcus, the psychologist; and Elena, the hiring manager in the sample match. The product is about meeting people, so the wording should feel like it.
+- **I avoided words that make it sound like an evaluation.** A tester found the idea of meeting a psychologist scary, so I reframed that step: Marcus "puts how you think into words," and the screen says it's "not a test" [17].
+- **I explained the why before asking for anything.** Testers wondered why a psychologist comes first and who would see their notes, so the app now answers those questions before the step that raises them [17, 27].
+- **I used "card," not "profile" or "résumé."** Building a profile sounded like work to testers, so the card is introduced as "Tell us how you work," and the app says up front that it's the only thing you'll fill out [12, 24].
+- I used sentence case for headings and buttons, and curly quotes and apostrophes (’ “ ”), so the text reads like writing rather than a form.
 
 ## Accessibility
 
