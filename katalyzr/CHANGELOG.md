@@ -1,23 +1,23 @@
 # Katalyzr changelog
 
-Every change to the Applicant Prototype from my first self-test (INFO 490, HW7) through HW8, with the evidence that prompted it. P1–P3 are the three anonymous testers: P1 (v1, pilot, Dec 2), P2 (v2, Dec 4) and P3 (v3, Dec 8). Timestamps like "P1 21:19" point to the session recordings.
+Every change to the Applicant Prototype from my first self-test through the final round of fixes, with the evidence that prompted it. P1–P3 are the three anonymous testers: P1 (v1, pilot, Dec 2), P2 (v2, Dec 4) and P3 (v3, Dec 8). Timestamps like "P1 21:19" point to the session recordings.
 
-## HW8: changes after the analysis (Dec 16)
+## Round 2: changes after analyzing the sessions (Dec 16)
 
 | # | Evidence | Change | Type | Verified? |
 |---|---|---|---|---|
 | 32 | P3 said the Mindset brief matched him even though "How he works" said the opposite of his card (Task 2, the only failed task). P1 was unsure what happens to her note (P1 34:10). | Each point of the brief asks "Does it sound like you?" with "Sounds like me" and "Not quite." "Not quite" opens the note to Marcus, started with that point. Approve stays locked until every point is checked. | Prototype | Partly: works on the live site; still needs a tester to confirm they notice the mistake |
 | 33 | No tester used the transcript, notes or download options: P1 asked for them (P1 21:19), and P2 and P3 didn't notice them next to the player. | Centered note at the top of the episode: "Short on time? You can read the transcript, download the episode or take notes." | Prototype | Yes, re-tested on the live site |
 | 34 | P2 questioned the option to end the introduction appearing before she'd met Elena (P2 09:05). I decided applicants should also have a way out right after the episode, before meeting Marcus. | "End this introduction" link on the psychologist page, after the episode and before the call, with its own confirmation ("You don't have to meet Marcus"). | Prototype | Yes, re-tested on the live site |
-| — | The HW8 rubric asks for an app link that works with no login. | "Try it as a guest" button on the sign-in page. | Prototype | Yes, re-tested on the live site |
+| — | People outside the study needed a way to try the prototype without an invitation login. | "Try it as a guest" button on the sign-in page. | Prototype | Yes, re-tested on the live site |
 
-## HW7: changes during testing (Dec 1–8)
+## Round 1: changes during testing (Dec 1–8)
 
 | # | Date | Stage | Evidence | Change | Type | Verified? |
 |---|---|---|---|---|---|---|
 | 1 | Dec 1 | Self-test 1 | A refresh kept my place, but closing the tab or opening the link in a new tab lost all progress | Progress now saves per login in the browser, so it survives a closed or new tab | Prototype | Yes, re-tested in the browser |
 | 2 | Dec 1 | Self-test 1 | Opening the hiring manager page wiped all saved applicant progress | Removed the wipe so the two sides don't clear each other | Prototype | Yes, re-tested in the browser |
-| 3 | Dec 1 | Self-test 1 | HW6 feedback: use test passwords; opting out in Task 1 could end the session | Made two anonymous logins per tester (the second is a fresh start after opting out), with no names | Task instructions | Yes, every login tested |
+| 3 | Dec 1 | Self-test 1 | Feedback on my test plan: use test passwords; opting out in Task 1 could end the session | Made two anonymous logins per tester (the second is a fresh start after opting out), with no names | Task instructions | Yes, every login tested |
 | 4 | Dec 1 | Self-test 1 | I couldn't get past the 58-minute episode; the "I've listened" link was tiny and below the fold | Added an "I've already listened" button under Continue and removed the small link | Prototype | Yes, re-tested in the browser |
 | 5 | Dec 1 | Self-test 1 | After booking, "Join video call" stayed locked until the real date; the skip button was below the fold | Calls open right after booking, with a note that the real app opens at the booked time | Prototype | Yes, re-tested in the browser |
 | 6 | Dec 1 | Self-test 2 | "Fill as Jordan," "Fill with sample" and the step menu let testers skip the trust part of Task 1 | Hid those shortcuts for tester logins | Prototype | Yes, re-tested in the browser |

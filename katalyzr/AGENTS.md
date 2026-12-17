@@ -17,7 +17,7 @@ Katalyzr is an invite-only prototype by Culminate Strategy Group (CSG) that intr
 | `linkedin-pdf.js` | Reads a LinkedIn "Save to PDF" file in the browser to fill a card. |
 | `vendor/pdfjs/` | pdf.js (Apache 2.0). Don't edit. |
 | `tools/add-tester.py` | Makes an anonymous tester login with a hashed password. |
-| `prototype-1.html`, `prototype-2.html`, `prototype-3/` | Older prototypes, kept for the class record. Don't edit. |
+| `prototype-1.html`, `prototype-2.html`, `prototype-3/` | Older prototypes, kept to show how the design changed. Don't edit. |
 
 Each app folder has its own `CLAUDE.md` with details. Read the one for the folder you're changing before you start.
 

@@ -1,6 +1,6 @@
 # Contributing to Katalyzr
 
-Thanks for your interest. Katalyzr is a class prototype and Culminate Strategy Group work, and its code is **all rights reserved** (see [LICENSE](LICENSE)). That means:
+Thanks for your interest. Katalyzr is a prototype and Culminate Strategy Group work, and its code is **all rights reserved** (see [LICENSE](LICENSE)). That means:
 
 - **Bug reports and feedback are welcome** from anyone.
 - **Code changes are by invitation only.** Please don't open a pull request unless you've been asked to.
