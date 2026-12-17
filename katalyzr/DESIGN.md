@@ -53,11 +53,7 @@ Katalyzr uses Culminate Strategy Group's branding (`applicant/brand.css`).
 - **Make people check, not just approve.** Each point of the Mindset brief asks "Does it sound like you?", and Approve stays locked until every point is answered [32].
 - **Label prototype shortcuts** ("Prototype only · Skip to time") in the dashed `k-proto-skip` style, so nobody mistakes them for the real product.
 
-## Writing: how I chose the wording
-
-This section explains my thinking behind the words in Katalyzr: the guidelines I followed when I wrote the app's text and rewrote it after each round of testing. It describes how the product talks to people. It isn't something people do in the app.
-
-The people reading Katalyzr's screens never applied for anything. They got an unexpected invitation, so every sentence had to make them feel respected rather than evaluated, and make clear what they were agreeing to.
+## Writing
 
 - **I kept it plain, warm and short.** I wrote as if someone at CSG were talking to a person they respect, and avoided HR and recruiting jargon. The first tester found the opening page overwhelming, so each round of changes cut words [11, 24].
 - **I used "you" and real names.** The app names the people involved instead of saying "the hiring manager" or "the system": Karrie Sullivan, CSG's CEO, who sends the invitation; Marcus, the psychologist; and Elena, the hiring manager in the sample match. The product is about meeting people, so the wording should feel like it.
