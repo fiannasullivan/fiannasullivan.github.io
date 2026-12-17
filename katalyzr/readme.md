@@ -10,3 +10,12 @@ Prerequisites: A PC or a laptop browser at least 1200px wide. No installs or acc
 Setup: open the link and click "Try it as a guest." To run it locally, download the GitHub repo and open katalyzr/applicant/index.html in a browser. It's plain HTML, CSS and JavaScript, with no build step.
 
 <img width="3200" height="1928" alt="Katalyzr applicant flow" src="https://github.com/user-attachments/assets/415ec7af-3267-4a69-a6bd-a2a353f445e3" />
+
+
+## Project files
+
+- [DESIGN.md](DESIGN.md): design values, brand, patterns and writing rules, with the research behind them
+- [CHANGELOG.md](CHANGELOG.md): every change, with the user-testing evidence that prompted it
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to report a bug or give feedback, and how to run Katalyzr locally
+- [AGENTS.md](AGENTS.md): instructions for AI coding agents working on this code
+- [LICENSE](LICENSE): all rights reserved, © 2026 Fianna Sullivan

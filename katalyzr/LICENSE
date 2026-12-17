@@ -1,0 +1,22 @@
+Copyright (c) 2026 Fianna Sullivan. All rights reserved.
+
+Katalyzr (everything in this katalyzr/ folder: code, design, text and images) is
+published so it can be viewed and tried out, as a class project for INFO 490 at the
+University of Illinois Urbana-Champaign and as work for Culminate Strategy Group.
+
+No permission is granted to copy, modify, publish, distribute, sublicense or sell any
+part of it, or to use it to build another product, without written permission from
+the copyright holder. Viewing the code on GitHub and using the live prototype at
+https://fiannasullivan.github.io/katalyzr/applicant/ is fine.
+
+The names Culminate Strategy Group and Uncommon Operator, and their branding, belong
+to Culminate Strategy Group. The applicants, hiring managers and psychologist in the
+prototype (for example Jordan Ellis, Elena Vasquez and Dr. Marcus Hale) are fictional.
+
+Third-party software and fonts, which keep their own licenses:
+- pdf.js, by Mozilla, in vendor/pdfjs/ - Apache License 2.0 (see vendor/pdfjs/LICENSE)
+- Montserrat and Carlito fonts, loaded from Google Fonts - SIL Open Font License 1.1
+  (not included in this repository)
+
+To ask about using any part of Katalyzr, contact Fianna Sullivan:
+https://www.linkedin.com/in/fiannasullivan
