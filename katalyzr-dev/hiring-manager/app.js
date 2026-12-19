@@ -272,14 +272,24 @@
   }
   function updateCard(patch) { state.card = { ...state.card, ...patch }; render(); }
   function updateRole(patch) { state.role = { ...state.role, ...patch }; render(); }
-  function restart() {
+  // Back to a fresh start: no card, role, bookings or decision
+  function resetJourney() {
     clearProgress();
     Object.assign(state, {
       account: freshAccount(), card: { ...EMPTY_CARD }, role: { ...EMPTY_ROLE }, flipped: false, draft: { imported: false },
       optedOut: false, optOutReason: "", intro: { requested: false, note: "" }, passed: { done: false, reason: "", note: "" },
       briefRead: false, booking: freshBookings(), decision: { choice: null, reason: "", note: "", sent: false },
     });
-    goTo("welcome");
+  }
+  function restart() { resetJourney(); goTo("welcome"); }
+  // Sign out: back to the sign-in page. Progress on this side is kept per browser tab, not per login,
+  // so it's cleared here; otherwise the next person to sign in would pick up where this one left off.
+  function signOut() {
+    resetJourney();
+    state.step = "welcome"; state.modal = null;
+    clearTimers();
+    render(true);
+    window.scrollTo({ top: 0 });
   }
 
   /* ---------- Helpers ---------- */
@@ -540,6 +550,7 @@
         <div class="flex items-center gap-3">${CSG_MARK}<span class="font-serif text-2xl tracking-tight">Katalyzr</span><span class="text-xs text-muted-foreground">by Culminate Strategy Group</span></div>
         <div class="flex items-center gap-4">
           <span class="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">${icon("lock", "size-3")}${onAccount ? "Invite only" : "Private invitation · KTZ-HM-047"}</span>
+          ${onAccount ? "" : `<button type="button" data-action="sign-out" class="flex items-center gap-1.5 text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground" title="Signed in as ${esc(state.account.username)}">${icon("log-out", "size-3.5")}Sign out</button>`}
           ${!isDev() ? "" : `<label class="k-dev-menu flex items-center gap-2 text-xs text-muted-foreground"><span>Dev · jump to</span>
             <select id="step-select" class="rounded-md border bg-card px-2 py-1 text-xs text-foreground">${
               STEPS.map((s, i) => `<option value="${s}"${s === state.step ? " selected" : ""}>${i}. ${esc(STEP_LABELS[s])}</option>`).join("")
@@ -1328,6 +1339,7 @@
     switch (action) {
       case "goto": return goTo(el.dataset.step);
       case "restart": return restart();
+      case "sign-out": return signOut();
       case "retry": return render();
       case "acc-show": state.account.show = !state.account.show; return render();
       case "modal": {
