@@ -57,7 +57,7 @@
     mindset: "Leave every system better than you found it.",
   };
   const PSYCH = { name: "Dr. Marcus Hale", title: "Talent Psychologist, CSG", credentials: "PhD, organizational psychology", photo: "images/psychologist.jpg" };
-  const KARRIE = { name: "Karrie", title: "Host of Uncommon Operator · Culminate Strategy Group", photo: "images/karrie-sullivan.jpg" };
+  const KARRIE = { name: "Karrie Sullivan", title: "CEO, Culminate Strategy Group", photo: "images/karrie-sullivan.jpg" };
   const PODCAST = "Uncommon Operator";
 
   // The role the hiring manager is hiring for
