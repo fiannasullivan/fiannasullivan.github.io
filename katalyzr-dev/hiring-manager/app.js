@@ -66,7 +66,7 @@
   const MIN_AVAIL = 3; // at least this many times, so the candidate has a real choice
   const AVAIL_WEEKS = 4; // how far ahead they can set times
   const SAMPLE_AVAIL_TIMES = ["10:00 AM", "11:00 AM", "2:00 PM", "3:00 PM"]; // dev "Fill with sample"
-  const freshAvailability = () => ({ month: null, date: null, times: {} });
+  const freshAvailability = () => ({ month: null, date: null, times: {}, weekly: false }); // weekly: "Repeat weekly" box is checked
 
   const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Data analysis", "Fundraising", "Engineering leadership", "Brand"];
   const PERSONAL_SKILLS = ["Team building", "Negotiation"];
@@ -193,6 +193,7 @@
     }
     if (okDate(a.month)) out.month = a.month;
     if (okDate(a.date)) out.date = a.date;
+    out.weekly = a.weekly === true;
     return out;
   }
   function saveProgress() {
@@ -895,6 +896,12 @@
     const d = fromYmd(ds), { start, end } = availWindow();
     return d >= start && d <= end && d.getDay() !== 0 && d.getDay() !== 6;
   }
+  // The same weekday in the following weeks, inside the window (e.g. Fri Dec 25 → Jan 1, Jan 8, Jan 15)
+  function laterSameWeekdays(ds) {
+    const out = [], { end } = availWindow();
+    for (const d = fromYmd(ds); ; ) { d.setDate(d.getDate() + 7); if (d > end) break; const x = ymd(d); if (availDayOpen(x)) out.push(x); }
+    return out;
+  }
   function fillSampleAvailability() {
     const a = state.availability, { start, end } = availWindow();
     let days = 0;
@@ -955,6 +962,8 @@
             <div class="k-cal-times is-schedule">
               ${a.date
                 ? `<div class="mb-3 flex items-center justify-between gap-2"><p class="text-sm font-medium">${esc(prettyDay(a.date))}</p>${picked.length ? `<button type="button" data-action="av-clear-day" data-date="${a.date}" class="text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Clear day</button>` : ""}</div>
+                   ${(() => { const later = laterSameWeekdays(a.date), wd = fromYmd(a.date).toLocaleDateString("en-US", { weekday: "long" });
+                     return `<label class="k-weekly mb-3"><input type="checkbox" id="av-weekly"${a.weekly ? " checked" : ""}${later.length ? "" : " disabled"}><span><span class="font-medium">Repeat weekly</span><span class="block text-xs text-muted-foreground">${later.length ? `Times you click also change on the next ${later.length === 1 ? "" : later.length + " "}${wd}${later.length === 1 ? "" : "s"}. Uncheck it to change just this day.` : `This is the last ${wd} you can set.`}</span></span></label>`; })()}
                    <p class="mb-3 text-xs text-muted-foreground">Click every time you’re free.</p>
                    <div class="grid grid-cols-2 gap-2">${AVAIL_TIMES.map((t) => { const on = picked.includes(t); return `<button type="button" class="${cx("k-cal-time", on && "is-selected")}" data-action="av-time" data-time="${t}" aria-pressed="${on}">${on ? icon("check", "size-3.5") + " " : ""}${t}</button>`; }).join("")}</div>`
                 : `<div class="k-cal-empty">${icon("calendar-check", "size-6")}<p>Choose a day to set your times.</p></div>`}
@@ -1452,9 +1461,13 @@
       case "av-time": {
         const a = state.availability, d = a.date, t = el.dataset.time;
         if (!d) return;
-        const list = a.times[d] || [];
-        const next = list.includes(t) ? list.filter((x) => x !== t) : AVAIL_TIMES.filter((x) => x === t || list.includes(x));
-        if (next.length) a.times[d] = next; else delete a.times[d];
+        const adding = !(a.times[d] || []).includes(t);
+        // "Repeat weekly" checked: the same change on this day and the same weekday in every following week
+        for (const day of a.weekly ? [d, ...laterSameWeekdays(d)] : [d]) {
+          const list = a.times[day] || [];
+          const next = adding ? AVAIL_TIMES.filter((x) => x === t || list.includes(x)) : list.filter((x) => x !== t);
+          if (next.length) a.times[day] = next; else delete a.times[day];
+        }
         return render();
       }
       case "av-clear-day": delete state.availability.times[el.dataset.date]; return render();
@@ -1521,6 +1534,7 @@
   });
   root.addEventListener("change", (e) => {
     const t = e.target;
+    if (t.id === "av-weekly") { state.availability.weekly = t.checked; return render(); }
     if (t.id === "step-select") {
       if (!isDev()) return;
       return goTo(t.value);
