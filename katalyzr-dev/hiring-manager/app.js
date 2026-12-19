@@ -712,7 +712,7 @@
         <p class="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("mail-open", "size-4")}A personal invitation</p>
         <h1 id="welcome-heading" class="font-serif text-7xl leading-[1] text-balance">${esc(me)}, let’s find your <em class="text-primary">next great hire</em>.</h1>
         <div class="mt-8 max-w-xl space-y-4 text-lg leading-relaxed text-pretty">
-          <p>Thank you for joining me on ${PODCAST}. You told me what kind of person you’d love to work with. Katalyzr is how Culminate introduces you to them.</p>
+          <p>Thank you for joining me on ${PODCAST}. We’ve found the perfect person we just know you’ll love. Katalyzr is how Culminate introduces you to them.</p>
           <p class="text-muted-foreground">No job posting and no stack of résumés. One candidate, chosen by hand, who already shares how you see the world.</p>
         </div>
         <button type="button" data-action="modal" data-modal="how" class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("circle-help", "size-4")}How does Culminate find candidates?</button>
