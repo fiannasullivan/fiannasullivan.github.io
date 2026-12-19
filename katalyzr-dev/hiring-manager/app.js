@@ -247,6 +247,8 @@
     }
     if (idx > STEPS.indexOf("match")) { state.intro.requested = true; state.passed.done = false; }
     if (idx > STEPS.indexOf("brief")) state.briefRead = true;
+    // Dev logins: jumping to or past the interview books it, so "Join video call" works right away ("Change date" still opens the calendar)
+    if (isDev() && idx >= STEPS.indexOf("interview")) devBook("interview");
     state.step = step;
     state.showErrors = false;
     state.roleErrors = false;
@@ -257,6 +259,16 @@
     clearTimers();
     render(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  // Dev logins: book the first open slot for a call that hasn't been booked yet
+  function devBook(kind) {
+    const b = state.booking[kind];
+    if (!b || b.confirmed) return;
+    const { start, end } = bookingWindow(kind);
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const times = slotsFor(kind, ymd(d));
+      if (times.length) { Object.assign(b, { month: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), date: ymd(d), time: times[0], confirmed: true }); return; }
+    }
   }
   function updateCard(patch) { state.card = { ...state.card, ...patch }; render(); }
   function updateRole(patch) { state.role = { ...state.role, ...patch }; render(); }
@@ -528,11 +540,10 @@
         <div class="flex items-center gap-3">${CSG_MARK}<span class="font-serif text-2xl tracking-tight">Katalyzr</span><span class="text-xs text-muted-foreground">by Culminate Strategy Group</span></div>
         <div class="flex items-center gap-4">
           <span class="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">${icon("lock", "size-3")}${onAccount ? "Invite only" : "Private invitation · KTZ-HM-047"}</span>
-          <label class="flex items-center gap-2 text-xs text-muted-foreground"><span>Hiring manager prototype</span>
+          ${!isDev() ? "" : `<label class="k-dev-menu flex items-center gap-2 text-xs text-muted-foreground"><span>Dev · jump to</span>
             <select id="step-select" class="rounded-md border bg-card px-2 py-1 text-xs text-foreground">${
-              `<option value="account"${onAccount ? " selected" : ""}>Sign in</option>` +
-              STEPS.map((s, i) => `<option value="${s}"${!onAccount && s === state.step ? " selected" : ""}>${i}. ${esc(STEP_LABELS[s])}</option>`).join("")
-            }</select></label>
+              STEPS.map((s, i) => `<option value="${s}"${s === state.step ? " selected" : ""}>${i}. ${esc(STEP_LABELS[s])}</option>`).join("")
+            }</select></label>`}
         </div></div></header>
       <main class="flex flex-1 flex-col"><div class="${cx("mx-auto w-full max-w-7xl flex-1 px-8 py-10", anim("animate-in fade-in duration-500"))}">
         ${prev ? `<button type="button" data-action="goto" data-step="${prev}" class="group mb-6 inline-flex items-center gap-2 rounded-full border-2 border-primary/50 bg-card px-4 py-2 text-sm font-medium text-primary shadow-sm transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">${icon("arrow-left", "size-4 transition-transform group-hover:-translate-x-0.5")}Back to ${esc(STEP_LABELS[prev])}</button>` : ""}
@@ -551,6 +562,7 @@
   const THIS_ROLE = "manager";
   // Every login (applicants and hiring managers) is in katalyzr/accounts.js, stored as a salted hash.
   const ACC = window.KatalyzrAccounts;
+  const isDev = () => state.account.signedIn && !!(ACC.find(state.account.username) || {}).dev; // dev logins: page-jump menu and sample shortcuts
   const APPLICANT_URL = "../applicant/";
   const HANDOFF_KEY = "katalyzr-signin-handoff"; // passes a sign-in to the other prototype for a moment
   function signInProblems(acc) {
@@ -803,7 +815,7 @@
       <div class="flex items-end justify-between">
         ${pageHeading({ eyebrow: "Step 1 · Build your card", title: "This is how you’ll be introduced.", description: "Your card is what your candidate sees first. Culminate also uses it, alongside your episode and the role you define, to choose who you meet." })}
         <div class="mb-8 flex items-center gap-3">
-          ${button({ variant: "outline", className: "gap-2 rounded-full", attrs: 'data-action="fill-sample"', content: icon("sparkles", "size-4") + "Fill with sample" })}
+          ${!isDev() ? "" : button({ variant: "outline", className: "gap-2 rounded-full", attrs: 'data-action="fill-sample"', content: icon("sparkles", "size-4") + "Dev · Fill with sample" })}
           ${button({ size: "lg", className: "csg-cta gap-2 rounded-full px-4", attrs: 'data-action="draft-import"', content: icon("headphones", "size-4") + "Use my episode draft" })}
         </div>
       </div>
@@ -1147,7 +1159,7 @@
   // "Join video call" stays greyed out until the booked time (or the prototype's "Skip to time")
   const callIsOpen = (kind) => {
     const b = state.booking[kind];
-    if (b.skipped) return true;
+    if (b.skipped || (b.confirmed && isDev())) return true; // dev logins: join as soon as it's booked
     try { return Date.now() >= bookedStart(kind).getTime(); } catch (e) { return false; }
   };
 
@@ -1327,7 +1339,7 @@
       case "close-modal": state.modal = null; return render();
       case "confirm-optout": state.optedOut = true; state.modal = null; render(true); return window.scrollTo({ top: 0, behavior: "smooth" });
       case "undo-optout": state.optedOut = false; state.optOutReason = ""; return render(true);
-      case "fill-sample": state.card = cleanCard(SAMPLE_CARD); state.showErrors = false; return render();
+      case "fill-sample": if (!isDev()) return; state.card = cleanCard(SAMPLE_CARD); state.showErrors = false; return render();
       case "draft-import": return importEpisodeDraft();
       case "draft-dismiss": state.draft.imported = false; return render();
       case "sample-photo": state.photoError = ""; return updateCard({ photo: SAMPLE_CARD.photo });
@@ -1394,8 +1406,7 @@
   root.addEventListener("change", (e) => {
     const t = e.target;
     if (t.id === "step-select") {
-      if (t.value === "account") { state.account = freshAccount(); return render(true); }
-      if (!state.account.signedIn) state.account.signedIn = true; // prototype: jumping ahead from the dropdown skips sign-in
+      if (!isDev()) return;
       return goTo(t.value);
     }
     if (t.name === "optout-reason") { state.optOutReason = t.value; return; }

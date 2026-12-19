@@ -76,7 +76,8 @@
   const LI = window.KatalyzrLinkedIn || null; // reads LinkedIn's "Save to PDF" (katalyzr/linkedin-pdf.js)
   const DEMO_ACCOUNT = { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true };
   // The signed-in tester (Jordan, the demo applicant, if nobody is signed in)
-  const isTester = () => !!me().tester; // HW7 tester logins: no prototype shortcuts
+  const isTester = () => !!me().tester; // HW7 tester logins
+  const isDev = () => state.account.signedIn && !!me().dev; // dev logins (accounts.js): page-jump menu and sample shortcuts
   function me() { return ACC.find(state.account.username) || ACC.find(ACC.DEMO) || DEMO_ACCOUNT; }
   const myFirstName = () => firstName(me().name) || firstName(state.applicant && state.applicant.name) || ""; // testers' logins carry no name
   // A tester's card starts with just their name. Jordan's demo card starts blank, as before.
@@ -252,6 +253,11 @@
       state.applicant = cleanApplicant({ ...sampleFor(me()), ...filled });
     }
     state.episodeListened = idx > STEPS.indexOf("episode") || state.furthest >= 4;
+    // Dev logins: jumping to or past a call books it (so "Join video call" works right away), and jumping past
+    // the psychologist approves the brief, so every page has what it needs. "Change date" still opens the calendar.
+    if (isDev() && idx >= STEPS.indexOf("psychologist")) devBook("psychologist");
+    if (isDev() && idx > STEPS.indexOf("psychologist")) state.brief = { ...state.brief, ready: true, approved: true, editing: false };
+    if (isDev() && idx >= STEPS.indexOf("hiring-manager")) devBook("hiring-manager");
     state.step = step;
     state.showErrors = false;
     state.chipDrafts = {};
@@ -263,6 +269,16 @@
     render(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
     startStepTimers();
+  }
+  // Dev logins: book the first open slot for a call that hasn't been booked yet
+  function devBook(kind) {
+    const b = state.booking[kind];
+    if (b.confirmed) return;
+    const { start, end } = bookingWindow(kind);
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const times = slotsFor(kind, ymd(d));
+      if (times.length) { Object.assign(b, { month: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), date: ymd(d), time: times[0], confirmed: true }); return; }
+    }
   }
   function updateApplicant(patch) { state.applicant = { ...state.applicant, ...patch }; render(); }
   // Puts the invitation back at the start (keepCard: keep the tester's card, e.g. "Back to the first match")
@@ -550,10 +566,9 @@
         <div class="flex items-center gap-4">
           <span class="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">${icon("lock", "size-3")}${onAccount ? "Invite only" : "Private invitation · " + esc(me().code || "")}</span>
           ${onAccount ? "" : `<button type="button" data-action="sign-out" class="flex items-center gap-1.5 text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground" title="Signed in as ${esc(me().username)}">${icon("log-out", "size-3.5")}Sign out</button>`}
-          ${!onAccount && isTester() ? "" : `<label class="flex items-center gap-2 text-xs text-muted-foreground"><span>Applicant prototype</span>
+          ${!isDev() ? "" : `<label class="k-dev-menu flex items-center gap-2 text-xs text-muted-foreground"><span>Dev · jump to</span>
             <select id="step-select" class="rounded-md border bg-card px-2 py-1 text-xs text-foreground">${
-              `<option value="account"${onAccount ? " selected" : ""}>Sign in</option>` +
-              STEPS.map((s, i) => `<option value="${s}"${!onAccount && s === state.step ? " selected" : ""}>${i}. ${esc(STEP_LABELS[s])}</option>`).join("")
+              STEPS.map((s, i) => `<option value="${s}"${s === state.step ? " selected" : ""}>${i}. ${esc(STEP_LABELS[s])}</option>`).join("")
             }</select></label>`}
         </div></div></header>
       <main class="flex flex-1 flex-col"><div class="${cx("mx-auto w-full max-w-7xl flex-1 px-8 py-10", anim("animate-in fade-in duration-500"))}">
@@ -572,7 +587,6 @@
   // Every login (applicants and hiring managers) is in katalyzr/accounts.js, stored as a salted hash.
   const THIS_ROLE = "applicant";
   const MANAGER_URL = "../hiring-manager/";
-  const DEMO_LOGIN = { username: "jordan.ellis" }; // used when jumping ahead from the step dropdown
   const NEXT_HOME = new URLSearchParams(location.search).get("next") === "home"; // came from the homepage to sign in
   const HANDOFF_KEY = "katalyzr-signin-handoff"; // passes a sign-in to the other prototype for a moment
   function signInProblems(acc) {
@@ -893,7 +907,7 @@
       <div class="flex items-end justify-between">
         ${pageHeading({ eyebrow: "Step 1 · Build your card", title: "This is how you’ll be introduced.", description: "Your card is what your match sees first. Keep it honest and specific — it updates as you type." })}
         <div class="mb-8 flex items-center gap-3">
-          ${isTester() ? "" : button({ variant: "outline", className: "gap-2 rounded-full", attrs: 'data-action="fill-sample"', content: icon("sparkles", "size-4") + "Fill with sample" })}
+          ${!isDev() ? "" : button({ variant: "outline", className: "gap-2 rounded-full", attrs: 'data-action="fill-sample"', content: icon("sparkles", "size-4") + "Dev · Fill with sample" })}
         </div>
       </div>
       <div class="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-10">
@@ -1533,7 +1547,7 @@
         if (card) card.classList.add("is-flipped"); // animate the flip first,
         return setTimeout(() => { if (state.step === "waiting") render(); }, 800); // then show the next button
       }
-      case "fill-sample": state.applicant = cleanApplicant({ ...sampleFor(me()), linkedinUrl: state.applicant.linkedinUrl }); return render();
+      case "fill-sample": if (!isDev()) return; state.applicant = cleanApplicant({ ...sampleFor(me()), linkedinUrl: state.applicant.linkedinUrl }); return render();
       case "li-dismiss": state.linkedin.imported = false; return render();
       case "sample-photo": state.photoError = ""; return updateApplicant({ photo: me().demo ? sampleFor(me()).photo : ACC.initialsPhoto(state.applicant.name.trim() || "You") }); // testers: initials from the name they typed
       case "chip": {
@@ -1597,12 +1611,7 @@
   root.addEventListener("change", (e) => {
     const t = e.target;
     if (t.id === "step-select") {
-      if (t.value === "account") return signOut();
-      if (!state.account.signedIn) { // prototype: jumping ahead from the dropdown skips sign-in, as Jordan (the demo applicant)
-        state.account = { ...blankAccount(), signedIn: true, username: DEMO_LOGIN.username };
-        ACC.signIn(DEMO_LOGIN.username);
-        loadProgress();
-      }
+      if (!isDev()) return;
       return goTo(t.value);
     }
     if (t.name === "optout-reason") { state.optOutReason = t.value; return; }
