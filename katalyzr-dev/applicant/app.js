@@ -1223,7 +1223,8 @@
   /* ---------- Booking calendar (steps 5 & 6) ---------- */
   // Prototype availability: weekdays from tomorrow for 5 weeks, with a few days and times taken.
   // A real build would read the psychologist's and hiring manager's calendars.
-  const SLOT_TIMES = ["9:00 AM", "10:30 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:30 PM", "4:30 PM"];
+  // Hour-long blocks, like the hiring manager's schedule (8:00 AM to 6:00 PM, Central)
+  const SLOT_TIMES = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
   const LENGTH = { psychologist: "30 minutes", "hiring-manager": "45 minutes" };
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const fromYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };

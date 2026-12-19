@@ -3,7 +3,7 @@
    Applicant Prototype (../applicant/). Flow (from the "Hiring manager flow" board, updated to match the
    applicant prototype): sign in → personal invitation from Karrie → build your card (drafted from your
    episode) → set your schedule → flip to see the candidate CSG chose by hand → request the introduction →
-   read the candidate's approved Mindset brief → book and hold the interview → yes / no → complete.
+   read the candidate's approved Mindset brief → see the time they booked (change it if needed) → hold the interview → yes / no → complete.
    No matching bot: Culminate Strategy Group chooses the match by hand. */
 (function () {
   "use strict";
@@ -60,12 +60,12 @@
   const KARRIE = { name: "Karrie Sullivan", title: "CEO, Culminate Strategy Group", photo: "images/karrie-sullivan.jpg" };
   const PODCAST = "Uncommon Operator";
 
-  // Step 2: the times the hiring manager is free to meet, in 30-minute blocks (8:00 AM to 6:00 PM, Central).
-  // The candidate picks their interview time from these.
-  const AVAIL_TIMES = (() => { const out = []; for (let m = 8 * 60; m < 18 * 60; m += 30) { const h = Math.floor(m / 60), h12 = ((h + 11) % 12) + 1; out.push(`${h12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`); } return out; })();
+  // Step 2: the times the hiring manager is free to meet, in 1-hour blocks (8:00 AM to 6:00 PM, Central).
+  // The interview is 45 minutes, so each block leaves a little downtime. The candidate picks their time from these.
+  const AVAIL_TIMES = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
   const MIN_AVAIL = 3; // at least this many times, so the candidate has a real choice
   const AVAIL_WEEKS = 4; // how far ahead they can set times
-  const SAMPLE_AVAIL_TIMES = ["10:00 AM", "10:30 AM", "11:00 AM", "2:00 PM", "2:30 PM"]; // dev "Fill with sample"
+  const SAMPLE_AVAIL_TIMES = ["10:00 AM", "11:00 AM", "2:00 PM", "3:00 PM"]; // dev "Fill with sample"
   const freshAvailability = () => ({ month: null, date: null, times: {} });
 
   const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Data analysis", "Fundraising", "Engineering leadership", "Brand"];
@@ -150,7 +150,8 @@
     decision: { choice: null, reason: "", note: "", sent: false }, // decision: yes / no after the interview
   };
   function freshBookings() {
-    const blank = () => ({ month: null, date: null, time: null, confirmed: false, skipped: false });
+    // by: "candidate" (picked from your schedule) or "you" (you changed it); was: the candidate's pick, kept while you change it
+    const blank = () => ({ month: null, date: null, time: null, confirmed: false, skipped: false, by: "candidate", was: null });
     return { interview: blank() };
   }
   let timers = [];
@@ -223,8 +224,9 @@
       state.draft = { imported: !!(d.draft && d.draft.imported === true) };
       const b = d.booking && d.booking.interview;
       if (b && typeof b === "object") {
-        const okDate = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date), okTime = SLOT_TIMES.includes(b.time);
-        state.booking.interview = { month: typeof b.month === "string" ? b.month : null, date: okDate ? b.date : null, time: okTime ? b.time : null, confirmed: b.confirmed === true && okDate && okTime, skipped: b.skipped === true };
+        const okDate = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date), okTime = AVAIL_TIMES.includes(b.time);
+        const was = b.was && typeof b.was === "object" && typeof b.was.date === "string" && AVAIL_TIMES.includes(b.was.time) ? { date: b.was.date, time: b.was.time } : null;
+        state.booking.interview = { month: typeof b.month === "string" ? b.month : null, date: okDate ? b.date : null, time: okTime ? b.time : null, confirmed: b.confirmed === true && okDate && okTime, skipped: b.skipped === true, by: b.by === "you" ? "you" : "candidate", was };
       }
       state.optedOut = d.optedOut === true;
       state.optOutReason = str(d.optOutReason);
@@ -251,7 +253,8 @@
     if (idx > STEPS.indexOf("match")) { state.intro.requested = true; state.passed.done = false; }
     if (idx > STEPS.indexOf("brief")) state.briefRead = true;
     // Dev logins: jumping to or past the interview books it, so "Join video call" works right away ("Change date" still opens the calendar)
-    if (isDev() && idx >= STEPS.indexOf("interview")) devBook("interview");
+    // The candidate books their interview from your schedule (in the real app they pick it on their side)
+    if (idx >= STEPS.indexOf("interview")) candidateBooks();
     state.step = step;
     state.showErrors = false;
     state.scheduleErrors = false;
@@ -263,14 +266,15 @@
     render(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  // Dev logins: book the first open slot for a call that hasn't been booked yet
-  function devBook(kind) {
-    const b = state.booking[kind];
-    if (!b || b.confirmed) return;
-    const { start, end } = bookingWindow(kind);
+  // Jordan picks the first open time on your schedule (stands in for the candidate booking on their side)
+  function candidateBooks() {
+    const b = state.booking.interview;
+    if (b.confirmed || b.was) return; // already booked, or you're in the middle of changing it
+    if (availCount() < MIN_AVAIL) fillSampleAvailability();
+    const { start, end } = bookingWindow("interview");
     for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const times = slotsFor(kind, ymd(d));
-      if (times.length) { Object.assign(b, { month: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), date: ymd(d), time: times[0], confirmed: true }); return; }
+      const times = slotsFor("interview", ymd(d));
+      if (times.length) { Object.assign(b, { month: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), date: ymd(d), time: times[0], confirmed: true, by: "candidate", was: null }); return; }
     }
   }
   function updateCard(patch) { state.card = { ...state.card, ...patch }; render(); }
@@ -875,7 +879,7 @@
   }
 
   // Step 2: set your schedule. A calendar like the candidate's booking calendar: pick a day, then every
-  // 30-minute block you're free that day. The candidate chooses their interview time from these.
+  // 1-hour block you're free that day. The candidate chooses their interview time from these.
   function availWindow() {
     const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + 1);
     const end = new Date(start); end.setDate(end.getDate() + AVAIL_WEEKS * 7 - 1);
@@ -893,7 +897,7 @@
       if (availDayOpen(ds)) { a.times[ds] = [...SAMPLE_AVAIL_TIMES]; days++; }
     }
   }
-  // "9:00 AM", "9:30 AM", "10:00 AM" → "9:00 – 10:30 AM" (each block is 30 minutes)
+  // "9:00 AM", "10:00 AM" → "9:00 – 11:00 AM" (each block is 1 hour)
   function timeRanges(times) {
     const idx = times.map((t) => AVAIL_TIMES.indexOf(t)).sort((x, y) => x - y), ranges = [];
     for (const i of idx) { const last = ranges[ranges.length - 1]; if (last && i === last[1] + 1) last[1] = i; else ranges.push([i, i]); }
@@ -922,13 +926,13 @@
     const summary = `<article aria-label="Your availability" class="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(60,40,10,0.18)]">
       <div><p class="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Your availability</p>
         <h3 class="mt-1 font-serif text-3xl leading-tight">${count ? `${count} time${count === 1 ? "" : "s"}` : '<span class="text-muted-foreground/60">No times yet</span>'}</h3>
-        <p class="text-sm text-muted-foreground">30-minute blocks, Central Time</p></div>
+        <p class="text-sm text-muted-foreground">1-hour blocks, Central Time</p></div>
       ${dayList.length ? `<ul class="flex flex-col gap-3">${dayList.map((d) => `<li class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium">${esc(shortDay(d))}</p><p class="text-sm text-muted-foreground">${timeRanges(a.times[d]).map(esc).join("<br>")}</p></div>
           <button type="button" data-action="av-clear-day" data-date="${d}" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Remove all times on ${esc(prettyDay(d))}">${icon("x", "size-4")}</button></li>`).join("")}</ul>`
         : '<p class="text-sm italic text-muted-foreground/70">Pick a day on the calendar, then the times you’re free.</p>'}
     </article>`;
     return `<div>
-      ${pageHeading({ eyebrow: "Step 2 · Set your schedule", title: "When are you free to meet?", description: `Pick the days and times you’re free over the next ${AVAIL_WEEKS} weeks, in 30-minute blocks. Your candidate will choose one of these times for your conversation.` })}
+      ${pageHeading({ eyebrow: "Step 2 · Set your schedule", title: "When are you free to meet?", description: `Pick the days and times you’re free over the next ${AVAIL_WEEKS} weeks, in 1-hour blocks. Your conversation is ${LENGTH.interview}, so you’ll have some time to yourself before whatever’s next. Your candidate will choose one of these times.` })}
       <div class="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-10">
         <div class="sticky top-6 flex flex-col gap-4">${summary}</div>
         <form id="schedule-form" class="flex flex-col gap-6 rounded-2xl border bg-card p-8" novalidate>
@@ -1057,14 +1061,14 @@
           </div>
           ${state.intro.note ? `<p class="mt-4 text-sm text-muted-foreground"><span class="font-medium text-foreground">Your note to ${esc(cand)}:</span> “${esc(state.intro.note)}”</p>` : ""}
           <div class="mt-6 flex items-center justify-between border-t pt-6">
-            <p class="text-sm text-muted-foreground">Next, pick a time for your conversation.</p>
-            ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="brief-read"', content: `Book time with ${esc(cand)}` + icon("arrow-right", "size-4") })}
+            <p class="text-sm text-muted-foreground">Next, see the time ${esc(cand)} picked from your schedule.</p>
+            ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="brief-read"', content: `See what time ${esc(cand)} booked` + icon("arrow-right", "size-4") })}
           </div>
         </section>`)}
       </div></div>`;
   }
 
-  // Step 5: book the interview, then hold it (Marcus opens the call, then steps back)
+  // Step 5: see the time the candidate booked from your schedule (change it if it doesn't work), then hold the call
   function interviewScreen() {
     const cfg = INTERVIEW, kind = "interview", b = state.booking[kind], hl = connection(state.card, MATCH).highlight;
     return `<div>
@@ -1085,13 +1089,13 @@
             ${avatar(state.card, "size-20 rounded-full border-4 border-card")}${avatar(MATCH, "size-20 rounded-full border-4 border-card")}${avatar(PSYCH, "size-20 rounded-full border-4 border-card")}
           </div>
           <div>
-            <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">${icon("calendar-check", "size-4")}Booked for ${esc(prettyDay(b.date))} · ${b.time} CT</p>
-            <p class="mt-2 font-serif text-3xl">${callIsOpen(kind) ? `It’s time. ${esc(firstName(MATCH.name))} and Marcus are ready.` : `You’re booked with ${esc(MATCH.name)}.`}</p>
+            <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">${icon("calendar-check", "size-4")}${b.by === "you" ? "You moved it to" : `${esc(firstName(MATCH.name))} booked`} ${esc(prettyDay(b.date))} · ${b.time} CT</p>
+            <p class="mt-2 font-serif text-3xl">${callIsOpen(kind) ? `It’s time. ${esc(firstName(MATCH.name))} and Marcus are ready.` : b.by === "you" ? `We’ve let ${esc(firstName(MATCH.name))} know.` : `${esc(firstName(MATCH.name))} picked a time from your schedule.`}</p>
             <p class="mt-2 text-sm text-muted-foreground">${callIsOpen(kind) ? "Join whenever you’re ready." : `The call opens at ${b.time} on ${esc(prettyDay(b.date))}. We’ll email a reminder the day before.`}</p>
           </div>
           <div class="flex items-center gap-3">
             ${button({ size: "lg", className: cx("h-12 gap-2 rounded-full px-6 text-base", callIsOpen(kind) && "csg-cta"), attrs: `data-action="join"${callIsOpen(kind) ? "" : ' disabled title="Opens at your booked time"'}`, content: icon(callIsOpen(kind) ? "video" : "lock", "size-4") + "Join video call" })}
-            ${button({ variant: "outline", className: "h-12 gap-2 rounded-full px-5 text-base", attrs: `data-action="cal-reschedule" data-kind="${kind}"`, content: icon("calendar-check", "size-4") + "Change date" })}
+            ${button({ variant: "outline", className: "h-12 gap-2 rounded-full px-5 text-base", attrs: `data-action="cal-reschedule" data-kind="${kind}"`, content: icon("calendar-check", "size-4") + "Doesn’t work? Change date" })}
           </div>
         </section>`}
       </div></div>`;
@@ -1192,7 +1196,6 @@
   /* ---------- Booking calendar (step 5) ---------- */
   // Prototype availability: weekdays from tomorrow for 5 weeks, with a few days and times taken.
   // A real build would read the psychologist's and hiring manager's calendars.
-  const SLOT_TIMES = ["9:00 AM", "10:30 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:30 PM", "4:30 PM"];
   const LENGTH = { interview: "45 minutes" };
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const fromYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -1204,12 +1207,11 @@
     const end = new Date(start); end.setDate(end.getDate() + 35);
     return { start, end };
   }
+  // Open interview times = the times on your schedule (Set your schedule), from tomorrow on
   function slotsFor(kind, dateStr) {
     const d = fromYmd(dateStr), { start, end } = bookingWindow(kind);
-    if (d < start || d > end || d.getDay() === 0 || d.getDay() === 6) return [];
-    const seed = d.getDate() * 7 + d.getMonth() * 3 + (kind === "psychologist" ? 0 : 2);
-    if (seed % 6 === 0) return []; // fully booked that day
-    return SLOT_TIMES.filter((_, i) => (seed + i) % 3 !== 0);
+    if (d < start || d > end) return [];
+    return state.availability.times[dateStr] || [];
   }
   // The booked call's start as a Date (times are Central; the prototype treats them as local time)
   function bookedStart(kind) {
@@ -1244,10 +1246,11 @@
     }
     const times = b.date ? slotsFor(kind, b.date) : [];
     const who = cfg.remote.name;
-    return `<section aria-label="Book your interview" class="${cx("rounded-2xl border bg-card p-8", anim("animate-in fade-in duration-500"))}">
-      <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("calendar-check", "size-4")}Book your time</p>
-      <h2 class="font-serif text-3xl leading-tight">When works for you?</h2>
-      <p class="mt-2 text-base text-muted-foreground">Pick a day and time to meet ${esc(who)}. ${LENGTH[kind]}, by video in Katalyzr. Marcus will join to open the call.</p>
+    const was = b.was, cand = firstName(who);
+    return `<section aria-label="Change your interview time" class="${cx("rounded-2xl border bg-card p-8", anim("animate-in fade-in duration-500"))}">
+      <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("calendar-check", "size-4")}Change the date</p>
+      <h2 class="font-serif text-3xl leading-tight">Pick a new time</h2>
+      <p class="mt-2 text-base text-muted-foreground">${was ? `${esc(cand)} booked ${esc(prettyDay(was.date))} at ${was.time}. ` : ""}Choose another time from your schedule and we’ll let ${esc(cand)} know. ${LENGTH[kind]}, by video in Katalyzr. Need a time that isn’t here? <button type="button" data-action="goto" data-step="schedule" class="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">Update your schedule</button></p>
       <div class="k-cal mt-6">
         <div>
           <div class="k-cal-head">
@@ -1256,18 +1259,21 @@
             <button type="button" class="k-cal-nav" data-action="cal-month" data-kind="${kind}" data-dir="1"${canNext ? "" : " disabled"} aria-label="Next month">${icon("chevron-right", "size-4")}</button>
           </div>
           <div class="k-cal-grid">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
-          <p class="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><span class="k-cal-key"></span>Available</p>
+          <p class="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><span class="k-cal-key"></span>On your schedule</p>
         </div>
         <div class="k-cal-times">
           ${b.date
             ? `<p class="mb-3 text-sm font-medium">${esc(prettyDay(b.date))}</p>
-               <div class="flex flex-col gap-2">${times.map((t) => `<button type="button" class="${cx("k-cal-time", b.time === t && "is-selected")}" data-action="cal-time" data-kind="${kind}" data-time="${t}" aria-pressed="${b.time === t}">${t}</button>`).join("")}</div>`
-            : `<div class="k-cal-empty">${icon("calendar-check", "size-6")}<p>Choose a day to see open times.</p></div>`}
+               <div class="flex flex-col gap-2">${times.map((t) => `<button type="button" class="${cx("k-cal-time", b.time === t && "is-selected")}" data-action="cal-time" data-kind="${kind}" data-time="${t}" aria-pressed="${b.time === t}">${t}${was && was.date === b.date && was.time === t ? ` <span class="font-normal opacity-70">· current</span>` : ""}</button>`).join("")}</div>`
+            : `<div class="k-cal-empty">${icon("calendar-check", "size-6")}<p>Choose a day to see your open times.</p></div>`}
         </div>
       </div>
       <div class="mt-6 flex items-center justify-between border-t pt-6">
         <p class="flex items-center gap-2 text-xs text-muted-foreground">${icon("clock", "size-3.5")}Times shown in Central Time (CT)</p>
-        ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: `data-action="cal-confirm" data-kind="${kind}"${b.date && b.time ? "" : " disabled"}`, content: icon("check", "size-4") + (b.date && b.time ? `Book ${esc(shortDay(b.date))} at ${b.time}` : "Pick a day and time") })}
+        <div class="flex items-center gap-3">
+          ${was ? button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: `data-action="cal-keep" data-kind="${kind}"`, content: `Keep ${esc(shortDay(was.date))} at ${was.time}` }) : ""}
+          ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: `data-action="cal-confirm" data-kind="${kind}"${b.date && b.time ? "" : " disabled"}`, content: icon("check", "size-4") + (b.date && b.time ? `Move to ${esc(shortDay(b.date))} at ${b.time}` : "Pick a day and time") })}
+        </div>
       </div>
     </section>`;
   }
@@ -1452,8 +1458,16 @@
       }
       case "cal-day": { const b = state.booking[el.dataset.kind]; b.date = el.dataset.date; b.time = null; return render(); }
       case "cal-time": state.booking[el.dataset.kind].time = el.dataset.time; return render();
-      case "cal-confirm": { const b = state.booking[el.dataset.kind]; if (b.date && b.time) { b.confirmed = true; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); } return; }
-      case "cal-reschedule": { const b = state.booking[el.dataset.kind]; b.confirmed = false; b.skipped = false; return render(); }
+      case "cal-confirm": {
+        const b = state.booking[el.dataset.kind];
+        if (!b.date || !b.time) return;
+        const same = b.was && b.was.date === b.date && b.was.time === b.time;
+        Object.assign(b, { confirmed: true, by: same ? b.by : "you", was: null });
+        render(true); window.scrollTo({ top: 0, behavior: "smooth" }); return;
+      }
+      // "Doesn't work? Change date": remember the booked time so "Keep" can put it back
+      case "cal-reschedule": { const b = state.booking[el.dataset.kind]; b.was = { date: b.date, time: b.time, by: b.by }; b.confirmed = false; b.skipped = false; b.time = null; return render(); }
+      case "cal-keep": { const b = state.booking[el.dataset.kind]; if (b.was) Object.assign(b, { date: b.was.date, time: b.was.time, by: b.was.by || "candidate", confirmed: true, was: null }); return render(); }
       case "end-call": return goTo("decision");
       case "toggle-mic": c.mic = !c.mic; return render();
       case "toggle-cam": c.cam = !c.cam; return render();

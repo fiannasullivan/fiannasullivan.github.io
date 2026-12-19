@@ -6,10 +6,10 @@ Flow (from the "Hiring manager flow" board in the Katalyzr User Flow design, upd
 - Sign in — same page as applicants; the login says who you are. Demo logins: `elena.vasquez` (hiring manager) and `jordan.ellis` (applicant), both `Katalyzr2026`. Signing in on either prototype with the other role's login hands off to the other prototype (`katalyzr-signin-handoff` in localStorage). The password is never saved.
 - 0 Welcome — personal invitation from Karrie (less trust-building needed: they already know her). "How does Culminate find candidates?" builds trust in the applicant. Opt out.
 - 1 Build your card — like applicants; "Use my episode draft" fills what was said on Uncommon Operator. The card is secondary to the role and episode in matching.
-- 2 Set your schedule — calendar for the next 4 weeks (weekdays); pick a day, then every 30-minute block they're free (8:00 AM–6:00 PM CT). At least 3 times. Saved as `state.availability.times` (`{ "YYYY-MM-DD": ["9:00 AM", ...] }`); the candidate will pick their interview time from these.
+- 2 Set your schedule — calendar for the next 4 weeks (weekdays); pick a day, then every 1-hour block they're free (8:00 AM–6:00 PM CT). At least 3 times. Saved as `state.availability.times` (`{ "YYYY-MM-DD": ["9:00 AM", ...] }`); the candidate will pick their interview time from these.
 - 3 Flip to see your match — one candidate chosen by hand; "How we found Jordan" trust panel; Request an introduction (optional note; prototype: Jordan accepts at once) or Pass (reason: skills, culture, timing).
 - 4 Read the Mindset brief — Jordan's progress + the brief Jordan approved, written by Dr. Marcus Hale.
-- 5 Interview — book a time, Join locked until then (prototype "Skip to time"), Change date, video call.
+- 5 Interview — shows the time Jordan booked from the schedule (`candidateBooks()` picks the first open time until there's a backend); "Doesn't work? Change date" moves it to another time on the schedule, or "Keep" puts it back. Join locked until the booked time (dev logins: open right away); video call.
 - 6 Your decision — yes / no; a no needs a reason.
 - 7 Introduction complete.
 
