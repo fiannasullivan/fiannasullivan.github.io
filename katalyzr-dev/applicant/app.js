@@ -569,18 +569,12 @@
   // Each invitation email explains who Culminate is and gives a username + password. Signing in with them
   // opens that person's personal invitation. Applicant logins live in katalyzr/accounts.js (one per tester).
   // The same sign-in page is used by applicants and hiring managers: the login says which one you are.
-  // Prototype: these demo logins stand in for the ones sent in each invitation email.
+  // Every login (applicants and hiring managers) is in katalyzr/accounts.js, stored as a salted hash.
   const THIS_ROLE = "applicant";
-  const LOGINS = {
-    "elena.vasquez": { password: "Katalyzr2026", role: "manager", url: "../hiring-manager/" }, // hiring managers: sent to their prototype
-  };
+  const MANAGER_URL = "../hiring-manager/";
   const DEMO_LOGIN = { username: "jordan.ellis" }; // used when jumping ahead from the step dropdown
   const NEXT_HOME = new URLSearchParams(location.search).get("next") === "home"; // came from the homepage to sign in
   const HANDOFF_KEY = "katalyzr-signin-handoff"; // passes a sign-in to the other prototype for a moment
-  function findLogin(acc) {
-    const l = LOGINS[acc.username.trim().toLowerCase()];
-    return l && l.password === acc.password ? l : null;
-  }
   function signInProblems(acc) {
     const e = {};
     if (!acc.username.trim()) e.username = "Enter the username from your invitation email.";
@@ -653,15 +647,7 @@
       if (bad) bad.focus();
     };
     if (Object.keys(acc.errors).length) return showErrors();
-    // A hiring manager's login: send them to the hiring manager prototype, already signed in
-    const login = findLogin(acc);
-    if (login) {
-      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ username: acc.username.trim().toLowerCase(), role: login.role, at: Date.now() })); } catch (e) { /* storage unavailable */ }
-      acc.password = "";
-      location.href = login.url;
-      return;
-    }
-    // An applicant (tester) login from katalyzr/accounts.js
+    // Check the login against katalyzr/accounts.js
     acc.checking = true; render();
     let account = null;
     try { account = await ACC.check(acc.username, acc.password); }
@@ -671,7 +657,14 @@
       if (!acc.errors.form) acc.errors.form = "That username and password don’t match an invitation. Check your invitation email and try again.";
       return showErrors();
     }
-    // Prototype: the password is checked, then cleared right away. Only the username is kept.
+    // A hiring manager's login: send them to the hiring manager side, already signed in
+    if (account.role === "manager") {
+      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ username: account.username, role: "manager", at: Date.now() })); } catch (e) { /* storage unavailable */ }
+      acc.password = "";
+      location.href = MANAGER_URL;
+      return;
+    }
+    // The password is checked, then cleared right away. Only the username is kept.
     finishSignIn(account);
   }
   // After a good sign-in (password or "Try it as a guest"): open this person's invitation where they left off

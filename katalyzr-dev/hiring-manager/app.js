@@ -549,21 +549,14 @@
   // The same sign-in page is used by applicants and hiring managers: the login says which one you are.
   // Prototype: these demo logins stand in for the ones sent in each invitation email.
   const THIS_ROLE = "manager";
-  const LOGINS = {
-    "jordan.ellis": { password: "Katalyzr2026", role: "applicant", url: "../applicant/" },
-    "elena.vasquez": { password: "Katalyzr2026", role: "manager", url: "../hiring-manager/" },
-  };
+  // Every login (applicants and hiring managers) is in katalyzr/accounts.js, stored as a salted hash.
+  const ACC = window.KatalyzrAccounts;
+  const APPLICANT_URL = "../applicant/";
   const HANDOFF_KEY = "katalyzr-signin-handoff"; // passes a sign-in to the other prototype for a moment
-  function findLogin(acc) {
-    const l = LOGINS[acc.username.trim().toLowerCase()];
-    return l && l.password === acc.password ? l : null;
-  }
   function signInProblems(acc) {
     const e = {};
     if (!acc.username.trim()) e.username = "Enter the username from your invitation email.";
     if (!acc.password) e.password = "Enter the password from your invitation email.";
-    if (!e.username && !e.password && !findLogin(acc))
-      e.form = "That username and password don’t match an invitation. Check your invitation email and try again.";
     return e;
   }
   // If someone signed in on the other prototype's page with a login for this one, pick it up
@@ -616,25 +609,35 @@
       </form>
     </div>`;
   }
-  function submitAccount() {
+  async function submitAccount() {
     const acc = state.account;
+    if (acc.checking) return;
     acc.errors = signInProblems(acc);
-    if (Object.keys(acc.errors).length) {
+    const showErrors = () => {
       render();
       const bad = document.querySelector('#account-form [aria-invalid="true"]');
       if (bad) bad.focus();
-      return;
+    };
+    if (Object.keys(acc.errors).length) return showErrors();
+    // Check the login against katalyzr/accounts.js
+    acc.checking = true;
+    let account = null;
+    try { account = await ACC.check(acc.username, acc.password); }
+    catch (e) { acc.errors.form = "This browser couldn’t check your sign-in. Try a recent Chrome, Edge or Safari."; }
+    acc.checking = false;
+    if (!account) {
+      if (!acc.errors.form) acc.errors.form = "That username and password don’t match an invitation. Check your invitation email and try again.";
+      return showErrors();
     }
-    // An applicant's login: send them to the applicant prototype, already signed in
-    const login = findLogin(acc);
-    if (login.role !== THIS_ROLE) {
-      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ username: acc.username.trim().toLowerCase(), role: login.role, at: Date.now() })); } catch (e) { /* storage unavailable */ }
+    // An applicant's login: send them to the applicant side, already signed in
+    if (account.role !== "manager") {
+      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ username: account.username, role: "applicant", at: Date.now() })); } catch (e) { /* storage unavailable */ }
       acc.password = "";
-      location.href = login.url;
+      location.href = APPLICANT_URL;
       return;
     }
-    // Prototype: the password is checked, then cleared right away. Only the username is kept.
-    acc.username = acc.username.trim(); acc.password = ""; acc.confirm = ""; acc.show = false; acc.errors = {};
+    // The password is checked, then cleared right away. Only the username is kept.
+    acc.username = account.username; acc.password = ""; acc.confirm = ""; acc.show = false; acc.errors = {};
     acc.signedIn = true;
     goTo("welcome");
   }

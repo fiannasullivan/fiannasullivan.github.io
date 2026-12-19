@@ -1,4 +1,4 @@
-/* Katalyzr tester logins, shared by the Applicant Prototype and the homepage.
+/* Katalyzr logins, shared by the applicant side, the hiring manager side and the homepage.
    Each tester gets their own username, password, name and invitation code, and their own saved card
    and progress in the browser. To add a tester, run:  python3 katalyzr/tools/add-tester.py "Full Name"
    and paste the line it prints into ACCOUNTS below.
@@ -24,6 +24,11 @@
     { username: "guest.302", tester: true, name: "", code: "KTZ-0506", salt: "08eb38031f96bb4d", hash: "383a42608124b3edba5ffb2f5f70a6927ace5394e90304671ff6e448887c1e39" },
     { username: "guest.401", tester: true, name: "", code: "KTZ-0507", salt: "600e27d6d00e05df", hash: "d89636805467d3f92d9ddfefa4db4e252fa018f2e062a5199847bf826e0937bc" },
     { username: "guest.402", tester: true, name: "", code: "KTZ-0508", salt: "264843e635c5c915", hash: "18a3cf0141684e957e83957fbda24bb087ea0c916a2c074b2faa44a385558eb3" },
+    // Hiring managers (role: "manager"). Signing in with one opens the hiring manager side.
+    { username: "elena.vasquez", name: "Elena Vasquez", code: "KTZ-0420", role: "manager", salt: "fc3eaba048a41090", hash: "715943a13a5b336fa9151fd67a210e54a37b3458d8b69c67216ec234ccc1cc05" },
+    // Fianna's front-end working logins (Dec 2026). Passwords are kept outside the repo.
+    { username: "dev.applicant", name: "Sam Taylor", code: "KTZ-0601", salt: "23d83add2ea529a3", hash: "0109bc4ad1c358b1bfc13d908504d23f42e56d002e931a7e01169864af6a59ae" },
+    { username: "dev.manager", name: "Elena Vasquez", code: "KTZ-0602", role: "manager", salt: "6c9c40cbf39a585f", hash: "03206cc335597975bba60312d398bfdf524782c10d16ae92807ae3d7b0e5cfc7" },
     // "Try it as a guest" on the sign-in page (HW8: the app link has to work with no login). No password, so it
     // can't be used from the sign-in form; the step menu and sample shortcuts stay on so visitors can look around.
     { username: "guest", guest: true, name: "", code: "KTZ-GUEST" },
