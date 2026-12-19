@@ -51,7 +51,6 @@ Katalyzr uses Culminate Strategy Group's branding (`applicant/brand.css`).
 - **Gray means "not yet," never "unavailable."** Testers read gray calendar days as booked [17]. Open days are periwinkle, and locked buttons say why they're locked.
 - **Always give a way out**, with a confirmation that says what happens next: opt out on the first page, "End this introduction" before meeting the psychologist [34], and "Not the right fit?" at the brief.
 - **Make people check, not just approve.** Each point of the Mindset brief asks "Does it sound like you?", and Approve stays locked until every point is answered [32].
-- **Label prototype shortcuts** ("Prototype only · Skip to time") in the dashed `k-proto-skip` style, so nobody mistakes them for the real product.
 
 ## Writing
 

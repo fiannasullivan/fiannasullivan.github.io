@@ -2,6 +2,13 @@
 
 Every change to the Applicant Prototype from my first self-test through the final round of fixes, with the evidence that prompted it. P1–P3 are the three anonymous testers: P1 (v1, pilot, Dec 2), P2 (v2, Dec 4) and P3 (v3, Dec 8). Timestamps like "P1 21:19" point to the session recordings.
 
+## Round 3: from prototype to app (Dec 19)
+
+| # | Evidence | Change | Type | Verified? |
+|---|---|---|---|---|
+| 35 | I decided to turn Katalyzr from a prototype into a real app. | Removed every "Prototype only" shortcut: "Fill as Jordan" and "Fill as Elena" on sign-in, "Use Jordan's sample profile" in the LinkedIn import, "Skip to time" under booked calls (both sides), and "Back to the first match" on the homepage. | App | Yes, checked in the browser |
+| 36 | Marcus's brief got "How they work" wrong on purpose so testers had something to push back on (#32). A real brief should match the applicant. | "How they work" now uses the working style and personality on the applicant's card. | App | Yes, checked in the browser |
+
 ## Round 2: changes after analyzing the sessions (Dec 16)
 
 | # | Evidence | Change | Type | Verified? |

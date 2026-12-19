@@ -292,9 +292,7 @@
         ${tile("episodes", "headphones", "Episodes", `Get to know hiring managers through their ${PODCAST} episode, starting with ${esc(first(other.name))}’s.`, "Listen or skim", state.settings.keepHistory ? `${1 + PAST_MATCHES.length} episodes` : "1 episode")}
         ${tile("profile", "profile-card", "Your Profile", "The card your match sees first: how you think and work, not a résumé.", "View your card", "Complete")}
         ${tile("settings", "settings", "Settings", "Notifications, what Katalyzr keeps, and opting out.", "Manage settings", "")}
-      </div>
-      <!-- Prototype only: lets Fianna jump back to the first-match flow (Prototype 3). Remove for the final app. -->
-      <a href="../applicant/?restart=1" class="k-proto-link">${icon("rotate-ccw")}<span><strong>Back to the first match</strong><small>Prototype only · replays the invitation-to-introduction flow</small></span>${icon("arrow-right", "k-tile-arrow")}</a>`;
+      </div>`;
   }
 
   function matchesPage() {

@@ -37,7 +37,7 @@ Each app folder has its own `CLAUDE.md` with details. Read the one for the folde
 3. **Follow [DESIGN.md](DESIGN.md)**, especially the design values (human connection, then trust) and the wording rules.
 4. **Privacy:** never add testers' real names, emails or any plain-text passwords to `accounts.js`. Testers are anonymous (`guest.NNN`). Don't log, send or store anything outside the browser.
 5. **Every change traces to evidence.** Say in the commit message what prompted it (a tester quote, a bug, a design decision), and add a row to [CHANGELOG.md](CHANGELOG.md).
-6. **Keep "Prototype only" shortcuts labeled** as such (`k-proto-skip`), so they're easy to find and remove later.
+6. **No prototype shortcuts.** Katalyzr is becoming a real app, so don't add test-only buttons like "Skip to time" or "Fill as Jordan."
 7. Don't edit `vendor/` or the old prototypes.
 
 ## Checking your work

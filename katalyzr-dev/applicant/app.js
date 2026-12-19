@@ -76,7 +76,6 @@
   const LI = window.KatalyzrLinkedIn || null; // reads LinkedIn's "Save to PDF" (katalyzr/linkedin-pdf.js)
   const DEMO_ACCOUNT = { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true };
   // The signed-in tester (Jordan, the demo applicant, if nobody is signed in)
-  const SHOW_DEMO_FILL = new URLSearchParams(location.search).has("demo"); // ?demo=1 shows "Fill as Jordan" on sign-in
   const isTester = () => !!me().tester; // HW7 tester logins: no prototype shortcuts
   function me() { return ACC.find(state.account.username) || ACC.find(ACC.DEMO) || DEMO_ACCOUNT; }
   const myFirstName = () => firstName(me().name) || firstName(state.applicant && state.applicant.name) || ""; // testers' logins carry no name
@@ -575,7 +574,7 @@
   const LOGINS = {
     "elena.vasquez": { password: "Katalyzr2026", role: "manager", url: "../hiring-manager/" }, // hiring managers: sent to their prototype
   };
-  const DEMO_LOGIN = { username: "jordan.ellis", password: "Katalyzr2026" }; // prototype only: "Fill as Jordan"
+  const DEMO_LOGIN = { username: "jordan.ellis" }; // used when jumping ahead from the step dropdown
   const NEXT_HOME = new URLSearchParams(location.search).get("next") === "home"; // came from the homepage to sign in
   const HANDOFF_KEY = "katalyzr-signin-handoff"; // passes a sign-in to the other prototype for a moment
   function findLogin(acc) {
@@ -641,8 +640,6 @@
         <div class="k-or"><span>or</span></div>
         <button type="button" data-action="acc-guest" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.outline, BTN_SIZE.lg, "k-guest-btn h-12 w-full gap-2 rounded-full text-base"))}">${icon("user-round", "size-4")}Try it as a guest</button>
         <p class="-mt-2 text-center text-xs text-muted-foreground">No invitation needed. You’ll see what an invited applicant sees.</p>
-        <!-- Prototype only: fills Jordan's demo login from the invitation email. Remove for the final app. -->
-        ${SHOW_DEMO_FILL ? `<button type="button" data-action="acc-fill" class="k-proto-skip self-center">${icon("sparkles", "size-3.5")}Prototype only · Fill as Jordan</button>` : ""}
       </form>
     </div>`;
   }
@@ -791,7 +788,7 @@
             <ul class="flex flex-col gap-1 text-sm"><li>A photo (it isn’t in the PDF)</li><li>Values</li><li>Working style</li><li>Personality</li><li>Mindset</li></ul></div>
         </div>
         <div class="mt-8 flex items-center justify-between gap-3 border-t pt-5">
-          ${me().demo ? `<button type="button" data-action="li-sample" class="k-proto-skip"${loading ? " disabled" : ""}>${icon("sparkles", "size-3.5")}Prototype only · Use Jordan’s sample profile</button>` : "<span></span>"}
+          <span></span>
           ${button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: `data-action="close-modal"${loading ? " disabled" : ""}`, content: "Cancel" })}
         </div>`;
     } else if (state.modal === "why-psych") {
@@ -1172,24 +1169,10 @@
     const lower = (arr) => arr.map((x) => x.toLowerCase());
     const join = (arr) => (arr.length <= 1 ? arr.join("") : arr.slice(0, -1).join(", ") + " and " + arr[arr.length - 1]);
     const shared = [...c.values, ...c.workingStyle];
-    // Prototype only: Marcus gets one working style and one personality trait wrong on purpose,
-    // so testers have something real to push back on (Task 2). It only uses what's on their card otherwise.
-    // Prototype only: Marcus gets "How they work" completely wrong on purpose (the opposite of what the
-    // tester picked on their card), so testers have something real to push back on in Task 2.
-    const OPPOSITE_STYLE = {
-      "Async-first": "talking everything through live, in meetings", "Written decisions": "deciding out loud and skipping the write-up",
-      "Deep work blocks": "constant interruptions and quick switching", "High autonomy": "close direction and frequent check-ins",
-      "Highly collaborative": "working alone, with little input from others", "In-person energy": "fully remote, heads-down work",
-    };
-    const OPPOSITE_TRAIT = {
-      Direct: "holds back their opinions", Warm: "keeps people at arm’s length", "Calm under pressure": "gets rattled under pressure",
-      Curious: "prefers to stick with what they know", Playful: "keeps things strictly serious", Restless: "is happy to keep things as they are",
-      Reflective: "acts first and thinks later",
-    };
-    const wrongStyle = OPPOSITE_STYLE[a.workingStyle.find((w) => OPPOSITE_STYLE[w])] || "having every step decided for them";
-    const wrongTrait = OPPOSITE_TRAIT[a.personality.find((t) => OPPOSITE_TRAIT[t])] || "avoids saying what they think";
     const points = [
-      { ic: "compass", title: `How ${first} works`, text: `Does their best work with ${wrongStyle}, and ${wrongTrait}.` },
+      { ic: "compass", title: `How ${first} works`, text: a.workingStyle.length || a.personality.length
+        ? [a.workingStyle.length ? `Works best with ${join(lower(a.workingStyle))}.` : "", a.personality.length ? `Comes across as ${join(lower(a.personality))}.` : ""].filter(Boolean).join(" ")
+        : "A thoughtful, deliberate way of working." },
       { ic: "lightbulb", title: "What drives them", text: a.mindset ? `“${a.mindset}” — ${first} came back to this idea several times in our conversation.` : "A clear sense of why they do the work they do." },
       { ic: "handshake", title: `Where you two will click`, text: shared.length ? `You both care about ${join(lower(shared))}. Expect a conversation that gets specific fast.` : "Different strengths that complement each other well." },
     ];
@@ -1348,8 +1331,6 @@
             ${button({ size: "lg", className: cx("h-12 gap-2 rounded-full px-6 text-base", callIsOpen(kind) && "csg-cta"), attrs: `data-action="join"${callIsOpen(kind) ? "" : ' disabled title="Opens at your booked time"'}`, content: icon(callIsOpen(kind) ? "video" : "lock", "size-4") + "Join video call" })}
             ${button({ variant: "outline", className: "h-12 gap-2 rounded-full px-5 text-base", attrs: `data-action="cal-reschedule" data-kind="${kind}"`, content: icon("calendar-check", "size-4") + "Change date" })}
           </div>
-          ${callIsOpen(kind) ? "" : `<!-- Prototype only: jump to the booked time so nobody has to wait. Remove for the final app. -->
-          <button type="button" data-action="cal-skip" data-kind="${kind}" class="k-proto-skip">${icon("clock", "size-3.5")}Prototype only · Skip to time</button>`}
         </section></div>`}
       </div></div>`;
   }
@@ -1525,20 +1506,6 @@
     li.status = "idle";
     render();
   }
-  // Prototype only (Jordan's demo login): fill in Jordan's sample LinkedIn details after a short wait
-  function useSampleLinkedIn() {
-    const li = state.linkedin;
-    if (li.status === "loading") return;
-    li.error = ""; li.status = "loading"; li.fileName = "Jordan’s profile"; render();
-    setTimeout(() => {
-      const sm = SAMPLE_APPLICANT;
-      if (!li.url.trim()) li.url = "https://www.linkedin.com/in/jordan-ellis";
-      state.applicant = cleanApplicant({ ...state.applicant, photo: sm.photo, name: sm.name, role: sm.role, experienceYears: sm.experienceYears, experience: sm.experience, skills: [...sm.skills], linkedinUrl: li.url });
-      li.result = { filled: ["Photo", "Name", "Current role", "Years worked", "What you’re proudest of", `Skills (${sm.skills.length})`], missing: [], notes: [] };
-      li.status = "idle"; li.imported = true; state.modal = null; state.showErrors = false;
-      render();
-    }, 1200);
-  }
 
   /* ---------- Events ---------- */
   function addChip(key) {
@@ -1560,7 +1527,6 @@
       case "restart": return restart();
       case "acc-show": state.account.show = !state.account.show; return render();
       case "acc-guest": { const g = ACC.find("guest"); if (g) finishSignIn(g); return; }
-      case "acc-fill": state.account = { ...state.account, username: DEMO_LOGIN.username, password: DEMO_LOGIN.password, errors: {} }; return render();
       case "sign-out": return signOut();
       case "retry": return render();
       case "modal": state.modal = el.dataset.modal; state.linkedin.error = ""; state.linkedin.errorField = ""; render(); { const m = document.querySelector(".k-modal input[type=url]") || document.querySelector(".k-modal button, .k-modal input"); if (m) m.focus(); } return;
@@ -1575,7 +1541,6 @@
         return setTimeout(() => { if (state.step === "waiting") render(); }, 800); // then show the next button
       }
       case "fill-sample": state.applicant = cleanApplicant({ ...sampleFor(me()), linkedinUrl: state.applicant.linkedinUrl }); return render();
-      case "li-sample": return useSampleLinkedIn();
       case "li-dismiss": state.linkedin.imported = false; return render();
       case "sample-photo": state.photoError = ""; return updateApplicant({ photo: me().demo ? sampleFor(me()).photo : ACC.initialsPhoto(state.applicant.name.trim() || "You") }); // testers: initials from the name they typed
       case "chip": {
@@ -1601,7 +1566,6 @@
       case "cal-time": state.booking[el.dataset.kind].time = el.dataset.time; return render();
       case "cal-confirm": { const b = state.booking[el.dataset.kind]; if (b.date && b.time) { b.confirmed = true; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); } return; }
       case "cal-reschedule": { const b = state.booking[el.dataset.kind]; b.confirmed = false; b.skipped = false; return render(); }
-      case "cal-skip": state.booking[el.dataset.kind].skipped = true; return render();
       case "end-call":
         if (state.step === "psychologist") { clearTimers(); c.joined = false; c.ended = true; render(true); return window.scrollTo({ top: 0, behavior: "smooth" }); }
         return goTo(el.dataset.next);

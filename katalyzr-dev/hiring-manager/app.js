@@ -553,7 +553,6 @@
     "jordan.ellis": { password: "Katalyzr2026", role: "applicant", url: "../applicant/" },
     "elena.vasquez": { password: "Katalyzr2026", role: "manager", url: "../hiring-manager/" },
   };
-  const DEMO_LOGIN = { username: "elena.vasquez", password: LOGINS["elena.vasquez"].password }; // prototype only: "Fill as Elena"
   const HANDOFF_KEY = "katalyzr-signin-handoff"; // passes a sign-in to the other prototype for a moment
   function findLogin(acc) {
     const l = LOGINS[acc.username.trim().toLowerCase()];
@@ -614,8 +613,6 @@
         </div>
         <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta mt-2 h-12 w-full gap-2 rounded-full text-base"))}">Sign in${icon("arrow-right", "size-4")}</button>
         <p class="text-center text-xs text-muted-foreground">Can’t find your invitation email? Contact Culminate Strategy Group.</p>
-        <!-- Prototype only: fills Elena's demo login from the invitation email. Remove for the final app. -->
-        <button type="button" data-action="acc-fill" class="k-proto-skip self-center">${icon("sparkles", "size-3.5")}Prototype only · Fill as Elena</button>
       </form>
     </div>`;
   }
@@ -1018,8 +1015,6 @@
             ${button({ size: "lg", className: cx("h-12 gap-2 rounded-full px-6 text-base", callIsOpen(kind) && "csg-cta"), attrs: `data-action="join"${callIsOpen(kind) ? "" : ' disabled title="Opens at your booked time"'}`, content: icon(callIsOpen(kind) ? "video" : "lock", "size-4") + "Join video call" })}
             ${button({ variant: "outline", className: "h-12 gap-2 rounded-full px-5 text-base", attrs: `data-action="cal-reschedule" data-kind="${kind}"`, content: icon("calendar-check", "size-4") + "Change date" })}
           </div>
-          ${callIsOpen(kind) ? "" : `<!-- Prototype only: jump to the booked time so nobody has to wait. Remove for the final app. -->
-          <button type="button" data-action="cal-skip" data-kind="${kind}" class="k-proto-skip">${icon("clock", "size-3.5")}Prototype only · Skip to time</button>`}
         </section>`}
       </div></div>`;
   }
@@ -1320,7 +1315,6 @@
       case "restart": return restart();
       case "retry": return render();
       case "acc-show": state.account.show = !state.account.show; return render();
-      case "acc-fill": state.account = { ...state.account, username: DEMO_LOGIN.username, password: DEMO_LOGIN.password, errors: {} }; return render();
       case "modal": {
         state.modal = el.dataset.modal; state.passErr = false; render();
         const m = document.querySelector(".k-modal textarea, .k-modal input") || document.querySelector(".k-modal button");
@@ -1368,7 +1362,6 @@
       case "cal-time": state.booking[el.dataset.kind].time = el.dataset.time; return render();
       case "cal-confirm": { const b = state.booking[el.dataset.kind]; if (b.date && b.time) { b.confirmed = true; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); } return; }
       case "cal-reschedule": { const b = state.booking[el.dataset.kind]; b.confirmed = false; b.skipped = false; return render(); }
-      case "cal-skip": state.booking[el.dataset.kind].skipped = true; return render();
       case "end-call": return goTo("decision");
       case "toggle-mic": c.mic = !c.mic; return render();
       case "toggle-cam": c.cam = !c.cam; return render();
