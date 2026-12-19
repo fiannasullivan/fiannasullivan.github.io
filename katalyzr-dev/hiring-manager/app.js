@@ -2,7 +2,7 @@
    The hiring manager's side of an introduction, built on the same engine, branding and sign-in page as the
    Applicant Prototype (../applicant/). Flow (from the "Hiring manager flow" board, updated to match the
    applicant prototype): sign in → personal invitation from Karrie → build your card (drafted from your
-   episode) → define the role → flip to see the candidate CSG chose by hand → request the introduction →
+   episode) → set your schedule → flip to see the candidate CSG chose by hand → request the introduction →
    read the candidate's approved Mindset brief → book and hold the interview → yes / no → complete.
    No matching bot: Culminate Strategy Group chooses the match by hand. */
 (function () {
@@ -11,19 +11,19 @@
   // Progress is saved in this browser for each login (like the applicant side), so signing out and back in picks up where you left off.
 
   /* ---------- Data ---------- */
-  const STEPS = ["welcome", "build", "role", "match", "brief", "interview", "decision", "complete"];
+  const STEPS = ["welcome", "build", "schedule", "match", "brief", "interview", "decision", "complete"];
   const STEP_LABELS = {
     welcome: "Welcome",
     build: "Build your card",
-    role: "Define the role",
+    schedule: "Set your schedule",
     match: "Flip to see your match",
     brief: "Read the Mindset brief",
     interview: "Interview with Jordan",
     decision: "Your decision",
     complete: "Introduction complete",
   };
-  const PROGRESS = ["Invited", "Card complete", "Role defined", "Matched", "Brief read", "Interview", "Decision"];
-  const PROGRESS_STEPS = ["welcome", "build", "role", "match", "brief", "interview", "decision"];
+  const PROGRESS = ["Invited", "Card complete", "Schedule set", "Matched", "Brief read", "Interview", "Decision"];
+  const PROGRESS_STEPS = ["welcome", "build", "schedule", "match", "brief", "interview", "decision"];
 
   // The hiring manager's own card (sample = Elena, who was on Uncommon Operator)
   const EMPTY_CARD = { photo: null, name: "", role: "", company: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], mindset: "" };
@@ -60,17 +60,13 @@
   const KARRIE = { name: "Karrie Sullivan", title: "CEO, Culminate Strategy Group", photo: "images/karrie-sullivan.jpg" };
   const PODCAST = "Uncommon Operator";
 
-  // The role the hiring manager is hiring for
-  const EMPTY_ROLE = { title: "", team: "", mustHaves: [], growth: "", purpose: "", arrangement: "" };
-  const SAMPLE_ROLE = {
-    title: "Director of Operations",
-    team: "Operations · 12 people, reporting to you",
-    mustHaves: ["Systems thinking", "Operations", "Team building"],
-    growth: "Run operations for our third factory within 18 months, then help us open a fourth.",
-    purpose: "Keep Halcyon calm and written-first while we triple in size.",
-    arrangement: "Hybrid",
-  };
-  const ARRANGEMENTS = ["On-site", "Hybrid", "Remote"];
+  // Step 2: the times the hiring manager is free to meet, in 30-minute blocks (8:00 AM to 6:00 PM, Central).
+  // The candidate picks their interview time from these.
+  const AVAIL_TIMES = (() => { const out = []; for (let m = 8 * 60; m < 18 * 60; m += 30) { const h = Math.floor(m / 60), h12 = ((h + 11) % 12) + 1; out.push(`${h12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`); } return out; })();
+  const MIN_AVAIL = 3; // at least this many times, so the candidate has a real choice
+  const AVAIL_WEEKS = 4; // how far ahead they can set times
+  const SAMPLE_AVAIL_TIMES = ["10:00 AM", "10:30 AM", "11:00 AM", "2:00 PM", "2:30 PM"]; // dev "Fill with sample"
+  const freshAvailability = () => ({ month: null, date: null, times: {} });
 
   const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Data analysis", "Fundraising", "Engineering leadership", "Brand"];
   const PERSONAL_SKILLS = ["Team building", "Negotiation"];
@@ -79,7 +75,7 @@
   const PERSONALITIES = ["Direct", "Warm", "Calm under pressure", "Curious", "Playful", "Restless", "Reflective"];
   const HOW_IT_WORKS = [
     { title: "Build your card", body: "How you lead and work. We’ve drafted it from your episode.", icon: "profile-card" },
-    { title: "Define the role", body: "What you need, and what growth looks like.", icon: "briefcase-business" },
+    { title: "Set your schedule", body: "Pick the times you’re free to meet.", icon: "calendar-check" },
     { title: "Meet one candidate", body: "Chosen by hand by Culminate. No stack of résumés.", icon: "user-round" },
     { title: "One conversation", body: "They talk with our psychologist first, then with you.", icon: "messages-square" },
   ];
@@ -127,25 +123,16 @@
     return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
   }
 
-  function roleChecklist(r) {
-    return [
-      { label: "Role title", done: !!r.title.trim() },
-      { label: "Team", done: !!r.team.trim() },
-      { label: "Must-haves", done: r.mustHaves.length >= 2 },
-      { label: "Growth", done: !!r.growth.trim() },
-      { label: "Purpose", done: !!r.purpose.trim() },
-      { label: "Arrangement", done: !!r.arrangement },
-    ];
-  }
+  function availCount() { return Object.values(state.availability.times).reduce((n, t) => n + t.length, 0); }
 
   /* ---------- State ---------- */
   const freshAccount = () => ({ signedIn: false, username: "", password: "", confirm: "", show: false, errors: {} });
   const state = {
     step: "welcome",
     card: { ...EMPTY_CARD }, // the hiring manager's own card
-    role: { ...EMPTY_ROLE }, // the role they're hiring for
+    availability: freshAvailability(), // schedule: { month shown, day open, times: { "YYYY-MM-DD": ["9:00 AM", ...] } }
     showErrors: false, // build: highlight what's missing after a failed submit
-    roleErrors: false, // role: same, for the role form
+    scheduleErrors: false, // schedule: show the "pick at least 3 times" message after a failed submit
     chipDrafts: {},
     flipped: false, // match: has the candidate card been flipped over?
     modal: null, // "how", "optout", "request" (request the introduction), "pass" (not the right fit)
@@ -193,9 +180,18 @@
       mindset: str(a.mindset),
     };
   }
-  function cleanRole(r) {
-    r = r && typeof r === "object" ? r : {};
-    return { title: str(r.title), team: str(r.team), mustHaves: strList(r.mustHaves), growth: str(r.growth), purpose: str(r.purpose), arrangement: ARRANGEMENTS.includes(r.arrangement) ? r.arrangement : "" };
+  // Keeps only real dates (YYYY-MM-DD) and times from AVAIL_TIMES, in order
+  function cleanAvailability(a) {
+    const out = freshAvailability();
+    if (!a || typeof a !== "object") return out;
+    const okDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+    if (a.times && typeof a.times === "object") for (const [d, t] of Object.entries(a.times)) {
+      const list = AVAIL_TIMES.filter((x) => Array.isArray(t) && t.includes(x));
+      if (okDate(d) && list.length) out.times[d] = list;
+    }
+    if (okDate(a.month)) out.month = a.month;
+    if (okDate(a.date)) out.date = a.date;
+    return out;
   }
   function saveProgress() {
     try { writeProgress(); } catch (e) { console.warn("Katalyzr: couldn't save progress", e); }
@@ -204,7 +200,7 @@
     if (!state.account.signedIn || !state.account.username) return; // nothing to save before sign-in
     const key = progressKey(state.account.username);
     const data = {
-      step: state.step, card: state.card, role: state.role, flipped: state.flipped, draft: state.draft,
+      step: state.step, card: state.card, availability: state.availability, flipped: state.flipped, draft: state.draft,
       booking: state.booking, optedOut: state.optedOut, optOutReason: state.optOutReason,
       intro: state.intro, passed: state.passed, briefRead: state.briefRead, decision: state.decision,
     };
@@ -222,7 +218,7 @@
     try {
       if (STEPS.includes(d.step)) state.step = d.step;
       state.card = cleanCard(d.card);
-      state.role = cleanRole(d.role);
+      state.availability = cleanAvailability(d.availability);
       state.flipped = d.flipped === true;
       state.draft = { imported: !!(d.draft && d.draft.imported === true) };
       const b = d.booking && d.booking.interview;
@@ -251,17 +247,14 @@
       const filled = Object.fromEntries(Object.entries(state.card).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : !!v)));
       state.card = cleanCard({ ...SAMPLE_CARD, ...filled });
     }
-    if (idx > STEPS.indexOf("role") && !roleChecklist(state.role).every((c) => c.done)) {
-      const filled = Object.fromEntries(Object.entries(state.role).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : !!v)));
-      state.role = cleanRole({ ...SAMPLE_ROLE, ...filled });
-    }
+    if (idx > STEPS.indexOf("schedule") && availCount() < MIN_AVAIL) fillSampleAvailability();
     if (idx > STEPS.indexOf("match")) { state.intro.requested = true; state.passed.done = false; }
     if (idx > STEPS.indexOf("brief")) state.briefRead = true;
     // Dev logins: jumping to or past the interview books it, so "Join video call" works right away ("Change date" still opens the calendar)
     if (isDev() && idx >= STEPS.indexOf("interview")) devBook("interview");
     state.step = step;
     state.showErrors = false;
-    state.roleErrors = false;
+    state.scheduleErrors = false;
     state.chipDrafts = {};
     state.flipped = step === "match" && state.intro.requested;
     state.modal = null;
@@ -281,11 +274,10 @@
     }
   }
   function updateCard(patch) { state.card = { ...state.card, ...patch }; render(); }
-  function updateRole(patch) { state.role = { ...state.role, ...patch }; render(); }
   // Back to a fresh start: no card, role, bookings or decision (doesn't touch the sign-in or anything saved)
   function resetJourney() {
     Object.assign(state, {
-      card: { ...EMPTY_CARD }, role: { ...EMPTY_ROLE }, flipped: false, draft: { imported: false },
+      card: { ...EMPTY_CARD }, availability: freshAvailability(), flipped: false, draft: { imported: false },
       optedOut: false, optOutReason: "", intro: { requested: false, note: "" }, passed: { done: false, reason: "", note: "" },
       briefRead: false, booking: freshBookings(), decision: { choice: null, reason: "", note: "", sent: false },
     });
@@ -522,7 +514,7 @@
   function progressStage() {
     switch (state.step) {
       case "welcome": case "build": return 1;
-      case "role": return 2;
+      case "schedule": return 2;
       case "match": return state.intro.requested ? 4 : 3;
       case "brief": return 4;
       case "interview": return 5;
@@ -767,10 +759,10 @@
         <p class="mt-3 text-base leading-relaxed text-muted-foreground">You already know us through Karrie. Here’s how we find the person you’ll meet, and why you can trust the match.</p>
         <ol class="mt-6 flex flex-col gap-5">
           ${item("shield-check", "Found through LinkedIn’s official API", "Culminate finds people using LinkedIn’s approved APIs, within LinkedIn’s terms of service. No scraping, no bought lists.")}
-          ${item("hiring-manager", "Chosen by a person, not an algorithm", `Someone at Culminate compares candidates with what you shared on ${PODCAST} and the role you define, then picks one.`)}
+          ${item("hiring-manager", "Chosen by a person, not an algorithm", `Someone at Culminate compares candidates with what you shared on ${PODCAST}, then picks one.`)}
           ${item("circle-check", "They said yes too", "Your candidate accepted their own private invitation and built their own card. Nobody is introduced without agreeing to it.")}
           ${item("brain", "They talk with our psychologist first", "Dr. Marcus Hale meets them before you do. You get a short Mindset brief that the candidate has read and approved.")}
-          ${item("eye", "Your details stay private", "Your card and role are only shared with the one candidate you’re introduced to. Nobody can browse Katalyzr.")}
+          ${item("eye", "Your details stay private", "Your card and schedule are only shared with the one candidate you’re introduced to. Nobody can browse Katalyzr.")}
         </ol>
         <div class="mt-8 flex items-center justify-end border-t pt-5">${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="close-modal"', content: "Got it" })}</div>`;
     } else if (state.modal === "optout") {
@@ -812,7 +804,7 @@
       <div class="k-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${close}${body}</div>`;
   }
 
-  // Step 1: the hiring manager's own card (secondary to the role and the episode when CSG matches)
+  // Step 1: the hiring manager's own card (secondary to the episode when CSG matches)
   function chipGroups() {
     const a = state.card;
     const custom = a.customPersonalSkills || [];
@@ -824,7 +816,6 @@
       values: { label: "Values", hint: "pick at least 2", options: VALUES, selected: a.values, max: 4, invalid: a.values.length < 2, set: (v) => updateCard({ values: v }) },
       workingStyle: { label: "Working style", hint: "up to 3", options: WORKING_STYLES, selected: a.workingStyle, max: 3, invalid: a.workingStyle.length === 0, set: (v) => updateCard({ workingStyle: v }) },
       personality: { label: "Personality", hint: "pick 3–4", options: PERSONALITIES, selected: a.personality, max: 4, invalid: a.personality.length < 3, set: (v) => updateCard({ personality: v }) },
-      mustHaves: { label: "Must-have skills", hint: "pick 2–4", options: [...TECH_SKILLS, ...PERSONAL_SKILLS], selected: state.role.mustHaves, max: 4, invalid: state.role.mustHaves.length < 2, set: (v) => updateRole({ mustHaves: v }) },
     };
   }
   const field = (label, id, input) => `<div class="flex flex-col gap-1.5"><label for="${id}" class="text-sm font-medium">${label}</label>${input}</div>`;
@@ -877,50 +868,92 @@
           ${section("Mindset", field("The belief that drives how you lead", "f-mindset", `<textarea id="f-mindset" data-field="mindset" rows="2" maxlength="100" class="${cx(INPUT, "resize-none font-serif text-lg italic", err(!a.mindset.trim()) && INVALID)}">${esc(a.mindset)}</textarea>`), "lightbulb")}
           <div class="flex items-center justify-between border-t pt-6">
             <p class="text-sm text-muted-foreground">${ready ? "Your card is ready." : "Complete every section to continue."}</p>
-            <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta h-11 gap-2 rounded-full px-5"))}">Next: define the role${icon("arrow-right", "size-4")}</button>
+            <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta h-11 gap-2 rounded-full px-5"))}">Next: set your schedule${icon("arrow-right", "size-4")}</button>
           </div>
         </form>
       </div></div>`;
   }
 
-  // Step 2: the role (the main thing Culminate matches on, with the episode)
-  function roleCard(r) {
-    const row = (ic, label, value) => `<div><p class="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon(ic, "size-3.5 text-brass")}${label}</p><p class="${cx("text-sm leading-relaxed", !value && "italic text-muted-foreground/60")}">${esc(value || "Not added yet")}</p></div>`;
-    return `<article aria-label="The role" class="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(60,40,10,0.18)]">
-      <div><p class="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">The role · Live preview</p>
-        <h3 class="${cx("mt-1 font-serif text-3xl leading-tight", !r.title && "text-muted-foreground/60")}">${esc(r.title || "Role title")}</h3>
-        <p class="text-sm text-muted-foreground">${esc([state.card.company || SAMPLE_CARD.company, r.arrangement].filter(Boolean).join(" · "))}</p></div>
-      ${row("user-round", "Team", r.team)}
-      <div><p class="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("puzzle", "size-3.5 text-brass")}Must-haves</p>
-        <ul class="flex flex-wrap gap-1.5">${r.mustHaves.length ? r.mustHaves.map((m) => chip(m, false)).join("") : '<li class="rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground/70">Not added yet</li>'}</ul></div>
-      ${row("sparkles", "What growth looks like", r.growth)}
-      ${row("heart", "Why it matters", r.purpose)}
-    </article>`;
+  // Step 2: set your schedule. A calendar like the candidate's booking calendar: pick a day, then every
+  // 30-minute block you're free that day. The candidate chooses their interview time from these.
+  function availWindow() {
+    const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + 1);
+    const end = new Date(start); end.setDate(end.getDate() + AVAIL_WEEKS * 7 - 1);
+    return { start, end };
   }
-  function roleScreen() {
-    const r = state.role, list = roleChecklist(r), ready = list.every((c) => c.done);
-    const err = (bad) => state.roleErrors && bad;
-    const g = chipGroups().mustHaves;
+  function availDayOpen(ds) {
+    const d = fromYmd(ds), { start, end } = availWindow();
+    return d >= start && d <= end && d.getDay() !== 0 && d.getDay() !== 6;
+  }
+  function fillSampleAvailability() {
+    const a = state.availability, { start, end } = availWindow();
+    let days = 0;
+    for (const d = new Date(start); d <= end && days < 3; d.setDate(d.getDate() + 1)) {
+      const ds = ymd(d);
+      if (availDayOpen(ds)) { a.times[ds] = [...SAMPLE_AVAIL_TIMES]; days++; }
+    }
+  }
+  // "9:00 AM", "9:30 AM", "10:00 AM" → "9:00 – 10:30 AM" (each block is 30 minutes)
+  function timeRanges(times) {
+    const idx = times.map((t) => AVAIL_TIMES.indexOf(t)).sort((x, y) => x - y), ranges = [];
+    for (const i of idx) { const last = ranges[ranges.length - 1]; if (last && i === last[1] + 1) last[1] = i; else ranges.push([i, i]); }
+    const endOf = (i) => (i + 1 < AVAIL_TIMES.length ? AVAIL_TIMES[i + 1] : "6:00 PM");
+    const join = (a, b) => { const [ta, pa] = a.split(" "), [tb, pb] = b.split(" "); return pa === pb ? `${ta} – ${tb} ${pb}` : `${a} – ${b}`; };
+    return ranges.map(([x, y]) => join(AVAIL_TIMES[x], endOf(y)));
+  }
+  function scheduleScreen() {
+    const a = state.availability, count = availCount(), ready = count >= MIN_AVAIL, { start } = availWindow();
+    const month = a.month ? fromYmd(a.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const lead = (first.getDay() + 6) % 7; // Monday-first grid
+    const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const startMonth = new Date(start.getFullYear(), start.getMonth(), 1), { end } = availWindow();
+    const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span class="k-cal-day is-blank"></span>');
+    for (let n = 1; n <= days; n++) {
+      const ds = ymd(new Date(month.getFullYear(), month.getMonth(), n)), sel = a.date === ds, has = (a.times[ds] || []).length;
+      cells.push(availDayOpen(ds)
+        ? `<button type="button" class="${cx("k-cal-day is-open", has && "has-times", sel && "is-selected")}" data-action="av-day" data-date="${ds}" aria-pressed="${sel}" aria-label="${prettyDay(ds)}${has ? `, ${has} time${has === 1 ? "" : "s"} set` : ""}">${n}</button>`
+        : `<span class="k-cal-day" aria-hidden="true">${n}</span>`);
+    }
+    const picked = a.date ? a.times[a.date] || [] : [];
+    const dayList = Object.keys(a.times).sort();
+    const summary = `<article aria-label="Your availability" class="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(60,40,10,0.18)]">
+      <div><p class="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Your availability</p>
+        <h3 class="mt-1 font-serif text-3xl leading-tight">${count ? `${count} time${count === 1 ? "" : "s"}` : '<span class="text-muted-foreground/60">No times yet</span>'}</h3>
+        <p class="text-sm text-muted-foreground">30-minute blocks, Central Time</p></div>
+      ${dayList.length ? `<ul class="flex flex-col gap-3">${dayList.map((d) => `<li class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium">${esc(shortDay(d))}</p><p class="text-sm text-muted-foreground">${timeRanges(a.times[d]).map(esc).join("<br>")}</p></div>
+          <button type="button" data-action="av-clear-day" data-date="${d}" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Remove all times on ${esc(prettyDay(d))}">${icon("x", "size-4")}</button></li>`).join("")}</ul>`
+        : '<p class="text-sm italic text-muted-foreground/70">Pick a day on the calendar, then the times you’re free.</p>'}
+    </article>`;
     return `<div>
-      ${pageHeading({ eyebrow: "Step 2 · Define the role", title: "Who are you hoping to meet?", description: "Culminate matches on the role first, together with what you shared on Uncommon Operator. Your candidate sees this before your conversation." })}
+      ${pageHeading({ eyebrow: "Step 2 · Set your schedule", title: "When are you free to meet?", description: `Pick the days and times you’re free over the next ${AVAIL_WEEKS} weeks, in 30-minute blocks. Your candidate will choose one of these times for your conversation.` })}
       <div class="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-10">
-        <div class="sticky top-6 flex flex-col gap-4">${roleCard(r)}${checklistBox(list)}</div>
-        <form id="role-form" class="flex flex-col gap-8 rounded-2xl border bg-card p-8" novalidate>
-          ${section("The role", `
-            <div class="grid grid-cols-2 gap-4">
-              ${field("Role title", "r-title", `<input id="r-title" data-role-field="title" class="${cx(INPUT, err(!r.title.trim()) && INVALID)}" value="${esc(r.title)}" placeholder="e.g. Director of Operations">`)}
-              ${field("Team", "r-team", `<input id="r-team" data-role-field="team" class="${cx(INPUT, err(!r.team.trim()) && INVALID)}" value="${esc(r.team)}" placeholder="e.g. Operations · 12 people">`)}
+        <div class="sticky top-6 flex flex-col gap-4">${summary}</div>
+        <form id="schedule-form" class="flex flex-col gap-6 rounded-2xl border bg-card p-8" novalidate>
+          <div class="k-cal">
+            <div>
+              <div class="k-cal-head">
+                <button type="button" class="k-cal-nav" data-action="av-month" data-dir="-1"${canPrev ? "" : " disabled"} aria-label="Previous month">${icon("chevron-left", "size-4")}</button>
+                <p class="font-serif text-lg">${month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
+                <button type="button" class="k-cal-nav" data-action="av-month" data-dir="1"${canNext ? "" : " disabled"} aria-label="Next month">${icon("chevron-right", "size-4")}</button>
+              </div>
+              <div class="k-cal-grid">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
+              <p class="mt-3 flex items-center gap-4 text-xs text-muted-foreground"><span class="flex items-center gap-2"><span class="k-cal-key"></span>Can be picked</span><span class="flex items-center gap-2"><span class="k-cal-key has-times"></span>Times set</span></p>
             </div>
-            <fieldset class="${cx(err(!r.arrangement) && "rounded-lg outline-2 outline-offset-4 outline-red-500")}"><legend class="mb-2 text-sm font-medium">How you’ll work together</legend>
-              <div class="flex flex-wrap gap-2">${ARRANGEMENTS.map((o) => { const on = r.arrangement === o; return `<button type="button" data-action="arrangement" data-value="${o}" aria-pressed="${on}" class="${cx("flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-foreground/30 hover:bg-secondary")}">${on ? icon("check", "size-3.5") : ""}${o}</button>`; }).join("")}</div></fieldset>`, "briefcase-business")}
-          ${section("What they need to bring", chipPicker({ key: "mustHaves", ...g, invalid: err(g.invalid) }), "puzzle")}
-          ${section("Growth and purpose", `
-            ${field("What does growth look like in this role?", "r-growth", `<textarea id="r-growth" data-role-field="growth" rows="2" maxlength="200" class="${cx(INPUT, "resize-none", err(!r.growth.trim()) && INVALID)}" placeholder="e.g. Run a second site within 18 months.">${esc(r.growth)}</textarea>`)}
-            ${field("Why does this role matter?", "r-purpose", `<textarea id="r-purpose" data-role-field="purpose" rows="2" maxlength="200" class="${cx(INPUT, "resize-none", err(!r.purpose.trim()) && INVALID)}" placeholder="e.g. Keep us calm and written-first while we scale.">${esc(r.purpose)}</textarea>`)}`, "sparkles")}
+            <div class="k-cal-times is-schedule">
+              ${a.date
+                ? `<div class="mb-3 flex items-center justify-between gap-2"><p class="text-sm font-medium">${esc(prettyDay(a.date))}</p>${picked.length ? `<button type="button" data-action="av-clear-day" data-date="${a.date}" class="text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Clear day</button>` : ""}</div>
+                   <p class="mb-3 text-xs text-muted-foreground">Click every time you’re free.</p>
+                   <div class="grid grid-cols-2 gap-2">${AVAIL_TIMES.map((t) => { const on = picked.includes(t); return `<button type="button" class="${cx("k-cal-time", on && "is-selected")}" data-action="av-time" data-time="${t}" aria-pressed="${on}">${on ? icon("check", "size-3.5") + " " : ""}${t}</button>`; }).join("")}</div>`
+                : `<div class="k-cal-empty">${icon("calendar-check", "size-6")}<p>Choose a day to set your times.</p></div>`}
+            </div>
+          </div>
           <div class="flex items-center justify-between border-t pt-6">
-            <p class="text-sm text-muted-foreground">${ready ? "Your role is ready." : "Complete every section to see your match."}</p>
+            <p class="${cx("text-sm", state.scheduleErrors && !ready ? "font-medium" : "text-muted-foreground")}"${state.scheduleErrors && !ready ? ' role="alert" style="color:var(--csg-coral-deep)"' : ""}>${ready ? "Your schedule is set." : `Pick at least ${MIN_AVAIL} times to see your match.${count ? ` (${count} so far)` : ""}`}</p>
             <div class="flex items-center gap-3">
-              ${button({ variant: "outline", className: "h-11 gap-2 rounded-full", attrs: 'data-action="role-sample"', content: icon("sparkles", "size-4") + "Fill with sample" })}
+              ${isDev() ? button({ variant: "outline", className: "h-11 gap-2 rounded-full", attrs: 'data-action="av-sample"', content: icon("sparkles", "size-4") + "Dev · Fill with sample" }) : ""}
               <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta h-11 gap-2 rounded-full px-5"))}">See my match${icon("arrow-right", "size-4")}</button>
             </div>
           </div>
@@ -947,7 +980,7 @@
          <button type="button" data-action="modal" data-modal="pass" class="mt-3 w-full text-center text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Not the right fit? Pass</button>`;
     const trust = (ic, title, text) => `<div class="rounded-xl border bg-card/70 p-4">${iconTile(ic)}<p class="mt-3 font-medium">${title}</p><p class="mt-1 text-sm text-muted-foreground">${text}</p></div>`;
     return `<div>
-      ${pageHeading({ eyebrow: "Step 3 · Your match", title: flipped ? `Meet <em class="text-primary">${esc(MATCH.name)}</em>.` : "Your candidate is ready.", description: flipped ? `${esc(cand)} runs operations at ${esc(MATCH.company)}. Highlighted traits are the ones you share.` : "Culminate chose one person for you by hand, based on your episode, your card and the role. There’s no list to scroll through." })}
+      ${pageHeading({ eyebrow: "Step 3 · Your match", title: flipped ? `Meet <em class="text-primary">${esc(MATCH.name)}</em>.` : "Your candidate is ready.", description: flipped ? `${esc(cand)} runs operations at ${esc(MATCH.company)}. Highlighted traits are the ones you share.` : "Culminate chose one person for you by hand, based on your episode and your card. There’s no list to scroll through." })}
       ${threeColumns(
         profileCard(state.card, { label: "You", highlight: flipped ? c.highlight : null }),
         flipped
@@ -1120,7 +1153,7 @@
     switch (state.step) {
       case "welcome": return state.optedOut ? optedOutScreen() : welcomeScreen();
       case "build": return buildScreen();
-      case "role": return roleScreen();
+      case "schedule": return scheduleScreen();
       case "match": return matchScreen();
       case "brief": return briefScreen();
       case "interview": return interviewScreen();
@@ -1381,8 +1414,21 @@
         return;
       }
       case "chip-add": return addChip(el.dataset.key);
-      case "arrangement": return updateRole({ arrangement: state.role.arrangement === el.dataset.value ? "" : el.dataset.value });
-      case "role-sample": state.role = cleanRole(SAMPLE_ROLE); state.roleErrors = false; return render();
+      case "av-month": {
+        const a = state.availability, { start } = availWindow(), cur = a.month ? fromYmd(a.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+        a.month = ymd(new Date(cur.getFullYear(), cur.getMonth() + Number(el.dataset.dir), 1)); return render();
+      }
+      case "av-day": state.availability.date = el.dataset.date; return render();
+      case "av-time": {
+        const a = state.availability, d = a.date, t = el.dataset.time;
+        if (!d) return;
+        const list = a.times[d] || [];
+        const next = list.includes(t) ? list.filter((x) => x !== t) : AVAIL_TIMES.filter((x) => x === t || list.includes(x));
+        if (next.length) a.times[d] = next; else delete a.times[d];
+        return render();
+      }
+      case "av-clear-day": delete state.availability.times[el.dataset.date]; return render();
+      case "av-sample": if (!isDev()) return; fillSampleAvailability(); state.scheduleErrors = false; return render();
       case "flip": {
         if (state.flipped) return;
         state.flipped = true;
@@ -1427,7 +1473,6 @@
   root.addEventListener("input", (e) => {
     const t = e.target;
     if (t.dataset.field) return updateCard({ [t.dataset.field]: t.value });
-    if (t.dataset.roleField) return updateRole({ [t.dataset.roleField]: t.value });
     if (t.dataset.acc) { state.account[t.dataset.acc] = t.value; state.account.errors = {}; return render(); }
     if (t.dataset.chipInput) { state.chipDrafts[t.dataset.chipInput] = t.value; return render(); }
     if (t.id === "intro-note") { state.intro.note = t.value; return; }
@@ -1456,11 +1501,11 @@
     if (id === "account-form") { e.preventDefault(); return submitAccount(); }
     if (id === "build-form") {
       e.preventDefault();
-      if (checklist(state.card).every((x) => x.done)) goTo("role"); else { state.showErrors = true; render(); }
+      if (checklist(state.card).every((x) => x.done)) goTo("schedule"); else { state.showErrors = true; render(); }
     }
-    if (id === "role-form") {
+    if (id === "schedule-form") {
       e.preventDefault();
-      if (roleChecklist(state.role).every((x) => x.done)) goTo("match"); else { state.roleErrors = true; render(); }
+      if (availCount() >= MIN_AVAIL) goTo("match"); else { state.scheduleErrors = true; render(); }
     }
   });
 
