@@ -181,3 +181,13 @@
 .k-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .k-role-card .k-row-when { display: flex; align-items: center; gap: 0.35rem; }
 .k-sticky > .k-list-title { margin-top: 1.5rem; }
+
+/* Dev logins only: "Back to start" link under the tiles, to replay the whole introduction */
+.k-dev-link { display: flex; align-items: center; gap: 0.85rem; max-width: 52rem; margin: 1.5rem auto 0; padding: 1rem 1.5rem; border: 2px dashed var(--border); border-radius: 1rem; color: var(--foreground); transition: border-color 0.15s, background 0.15s; }
+.k-dev-link:hover { border-color: var(--csg-coral); background: var(--card); }
+.k-dev-link > svg:first-child { width: 1.25rem; height: 1.25rem; color: var(--csg-coral); flex-shrink: 0; }
+.k-dev-link span { display: flex; flex-direction: column; flex: 1; }
+.k-dev-link strong { font-weight: 600; }
+.k-dev-link small { font-size: 0.8rem; color: var(--muted-foreground); }
+.k-dev-link .k-tile-arrow { width: 1rem; height: 1rem; }
+.k-dev-link:hover .k-tile-arrow { transform: translateX(3px); color: var(--csg-coral); }

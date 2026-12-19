@@ -1580,7 +1580,7 @@
     const who = readSession(), acct = who && window.KatalyzrAccounts.find(who);
     if (acct && acct.role === "manager") startSession(acct.username); // still signed in from earlier in this tab
     if (params.get("restart") === "1") {
-      if (state.account.signedIn) { clearProgress(state.account.username); resetJourney(); state.step = "welcome"; }
+      if (state.account.signedIn) { const card = state.card; clearProgress(state.account.username); resetJourney(); state.card = card; state.step = "welcome"; } // "Back to start": replay from the invitation, keeping your card (like the applicant side)
       params.delete("restart");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
     } else if (takeHandoff()) { /* arrived signed in from the applicant side's sign-in page */ }

@@ -338,7 +338,8 @@
         ${tile("roles", "briefcase", "Roles Needed", "Hiring for something new, or has the role changed? Send it to Culminate so Karrie can find the right match.", "Update your role", state.roles.onFile.source === "you" ? `Sent ${esc(state.roles.onFile.sentAt)}` : "On file")}
         ${tile("profile", "profile-card", "Your Profile", "The card your candidate sees first: how you lead and work, not a job posting.", "View your card", "Complete")}
         ${tile("settings", "settings", "Settings", "Notifications, what Katalyzr keeps, and opting out.", "Manage settings", "")}
-      </div>`;
+      </div>
+      ${ACCOUNT && ACCOUNT.dev ? `<a href="../hiring-manager/?restart=1" class="k-dev-link">${icon("rotate-ccw")}<span><strong>Back to start</strong><small>Dev login only · replays the hiring manager side from the invitation</small></span>${icon("arrow-right", "k-tile-arrow")}</a>` : ""}`;
   }
 
   function matchesPage() {

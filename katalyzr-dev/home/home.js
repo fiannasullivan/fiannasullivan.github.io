@@ -292,7 +292,8 @@
         ${tile("episodes", "headphones", "Episodes", `Get to know hiring managers through their ${PODCAST} episode, starting with ${esc(first(other.name))}’s.`, "Listen or skim", state.settings.keepHistory ? `${1 + PAST_MATCHES.length} episodes` : "1 episode")}
         ${tile("profile", "profile-card", "Your Profile", "The card your match sees first: how you think and work, not a résumé.", "View your card", "Complete")}
         ${tile("settings", "settings", "Settings", "Notifications, what Katalyzr keeps, and opting out.", "Manage settings", "")}
-      </div>`;
+      </div>
+      ${ACCOUNT && ACCOUNT.dev ? `<a href="../applicant/?restart=1" class="k-dev-link">${icon("rotate-ccw")}<span><strong>Back to start</strong><small>Dev login only · replays the applicant side from the invitation</small></span>${icon("arrow-right", "k-tile-arrow")}</a>` : ""}`;
   }
 
   function matchesPage() {
