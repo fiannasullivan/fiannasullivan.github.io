@@ -145,9 +145,44 @@
     if (!writeJSON(progressKey(), { ...p, card })) writeJSON(progressKey(), { ...p, card: { ...card, photo: null } }); // too big a photo: saved without it
   }
 
+  /* ---------- Roles Needed (what the hiring manager is hiring for, sent to Culminate) ---------- */
+  // CSG keeps the role on the hiring manager's profile; Karrie uses it to find matches. Until there's a backend,
+  // "sent" roles are kept in this browser (per login), and the first one on file is the role from the episode.
+  const ROLES_KEY = ACC ? ACC.key("katalyzr-hm-roles-v1", ACCOUNT.username) : "katalyzr-hm-roles-v1";
+  const ARRANGEMENTS = ["On-site", "Hybrid", "Remote"];
+  const TIMINGS = ["As soon as possible", "In the next 3 months", "In 3–6 months", "Just planning ahead"];
+  const ROLE_FROM_EPISODE = {
+    title: "Director of Operations", team: "Operations · 12 people, reporting to you", arrangement: "Hybrid",
+    mustHaves: ["Systems thinking", "Operations", "Team building"], timing: "In the next 3 months", notes: "",
+    source: "episode", sentAt: "",
+  };
+  function cleanRole(r) {
+    r = r && typeof r === "object" ? r : {};
+    return {
+      title: str(r.title), team: str(r.team), arrangement: ARRANGEMENTS.includes(r.arrangement) ? r.arrangement : "",
+      mustHaves: strList(r.mustHaves).slice(0, 4), timing: TIMINGS.includes(r.timing) ? r.timing : "", notes: str(r.notes),
+      source: r.source === "you" ? "you" : "episode", sentAt: str(r.sentAt),
+    };
+  }
+  function roleChecklist(r) {
+    return [
+      { label: "Role title", done: !!r.title.trim() }, { label: "Team", done: !!r.team.trim() },
+      { label: "How you’ll work together", done: !!r.arrangement }, { label: "Must-have skills (2–4)", done: r.mustHaves.length >= 2 },
+      { label: "When you need someone", done: !!r.timing },
+    ];
+  }
+  function loadRoles() {
+    const d = readJSON(ROLES_KEY), onFile = d && d.onFile ? cleanRole(d.onFile) : cleanRole(ROLE_FROM_EPISODE);
+    const history = d && Array.isArray(d.history) ? d.history.slice(0, 10).map(cleanRole) : [];
+    return { onFile, history, draft: cleanRole(onFile), errors: false, sentNote: false };
+  }
+  function saveRoles() { writeJSON(ROLES_KEY, { onFile: state.roles.onFile, history: state.roles.history }); }
+  const sameRole = (a, b) => ["title", "team", "arrangement", "timing", "notes"].every((k) => a[k].trim() === b[k].trim()) && a.mustHaves.join("|") === b.mustHaves.join("|");
+
   /* ---------- State ---------- */
   const state = {
-    view: "home", // "home" | "matches" | "episodes" | "profile" | "settings"
+    view: "home", // "home" | "matches" | "roles" | "profile" | "settings"
+    roles: null, // Roles Needed: { onFile, history, draft, errors, sentNote } (set by loadRoles() below)
     card: loadCard(), // the hiring manager's saved card
     edit: null, // Your Profile: a draft copy of the card while editing, or null
     editErrors: false, // show what's missing after a failed save
@@ -159,6 +194,7 @@
     modal: null, // "optout"
     optedOut: false,
   };
+  state.roles = loadRoles();
   const me = () => state.card;
   const them = () => HIRING_MANAGER;
   const first = (n) => str(n).trim().split(/\s+/)[0] || "";
@@ -299,7 +335,7 @@
         <h1>Welcome back${first(me().name) ? ", " + esc(first(me().name)) : ""}.</h1></div>
       <div class="k-tiles">
         ${tile("matches", "heart", "Your Matches", `Your current candidate is ${esc(other.name)}${other.company ? `, ${esc(other.company)}` : ""}.`, "See why you were matched", state.settings.keepHistory ? `1 current · ${PAST_MATCHES.length} past` : "1 current")}
-        ${tile("episodes", "headphones", "Your Episode", `Your ${PODCAST} episode with Karrie. Every candidate listens to it before they meet you.`, "Listen back", `Heard by ${esc(first(other.name))}`)}
+        ${tile("roles", "briefcase", "Roles Needed", "Hiring for something new, or has the role changed? Send it to Culminate so Karrie can find the right match.", "Update your role", state.roles.onFile.source === "you" ? `Sent ${esc(state.roles.onFile.sentAt)}` : "On file")}
         ${tile("profile", "profile-card", "Your Profile", "The card your candidate sees first: how you lead and work, not a job posting.", "View your card", "Complete")}
         ${tile("settings", "settings", "Settings", "Notifications, what Katalyzr keeps, and opting out.", "Manage settings", "")}
       </div>`;
@@ -337,36 +373,57 @@
     return next ? `Next: ${next.title.replace("Conversation with", "your conversation with")} · ${next.note.replace(/^Scheduled · /, "")}` : "";
   }
 
-  // Your Episode: the hiring manager's own Uncommon Operator episode, which every candidate listens to before meeting them.
-  // Prototype: the transcript, download and notes icons show what they are but don't do anything yet.
-  function episodesPage() {
-    const [current, ...past] = allMatches(), p = me();
-    const tools = `<div class="k-tools" aria-label="Episode tools">
-        <button type="button" class="k-tool" data-tip="Read the transcript" aria-label="Read the transcript">${icon("file-text", "size-4")}</button>
-        <button type="button" class="k-tool" data-tip="Download the episode" aria-label="Download the episode">${icon("download", "size-4")}</button>
-        <button type="button" class="k-tool" data-tip="Jot down quick notes" aria-label="Jot down quick notes">${icon("notebook-pen", "size-4")}</button>
-      </div>`;
-    const heard = (m) => `<div class="k-episode">
-        ${avatar(m.person, "k-row-avatar")}
-        <div class="k-episode-main">
-          <p class="k-episode-title">${esc(m.person.name)}</p>
-          <p class="k-row-sub">${m.isCurrent ? "Your current candidate · listened before meeting you" : `Past candidate, ${esc(m.when)}`}</p>
-        </div>
-      </div>`;
-    return `${subHeading("headphones", "Your episode", "Your Episode", `Your ${PODCAST} conversation with Karrie. Every candidate Culminate introduces you to listens to it first, so they know how you think before you meet.`)}
-      <p class="k-list-title">Your episode</p>
-      <div class="k-episode is-current">
-        ${avatar(p, "k-row-avatar")}
-        <div class="k-episode-main">
-          <p class="k-episode-show">${icon("headphones", "size-3.5")}${PODCAST} · 58 min</p>
-          <p class="k-episode-title">${p.mindset ? `“${esc(String(p.mindset).replace(/[.”"]+$/, ""))}”` : esc(p.name)}</p>
-          <p class="k-row-sub">${esc(p.name)}${p.company ? ` · ${esc(p.company)}` : ""} · with Karrie Sullivan</p>
-        </div>
-        ${tools}
+  // Roles Needed: the role on file with Culminate, and a form to send them a new or changed role.
+  // CSG's team updates the hiring manager's profile from it, and Karrie uses it to find matches.
+  function roleSummary(r, label) {
+    const row = (title, value) => `<div><p class="k-panel-title" style="margin-bottom:0.35rem">${title}</p><p class="text-base leading-relaxed">${value || '<span class="text-muted-foreground">Not added</span>'}</p></div>`;
+    return `<div class="k-panel k-role-card">
+      <p class="k-eyebrow">${icon("briefcase")}${esc(label)}</p>
+      <p class="k-row-name" style="font-size:1.6rem">${esc(r.title || "Untitled role")}</p>
+      <p class="k-row-sub">${esc([r.team, r.arrangement].filter(Boolean).join(" · "))}</p>
+      <div class="k-role-rows">
+        ${row("Must-have skills", r.mustHaves.length ? chips(r.mustHaves) : "")}
+        ${row("When you need someone", esc(r.timing))}
+        ${r.notes ? row("Notes for Karrie", esc(r.notes)) : ""}
       </div>
-      <p class="k-list-title">Who’s listened</p>
-      ${heard(current)}
-      ${state.settings.keepHistory ? past.map(heard).join("") : ""}
+      <p class="k-row-when" style="margin-top:1rem">${r.source === "you" ? `${icon("send", "size-3.5")} Sent to Culminate ${esc(r.sentAt)}` : `${icon("headphones", "size-3.5")} From your ${PODCAST} conversation with Karrie`}</p>
+    </div>`;
+  }
+  function rolesPage() {
+    const R = state.roles, d = R.draft, list = roleChecklist(d), ready = list.every((c) => c.done), changed = !sameRole(d, R.onFile);
+    const err = (bad) => R.errors && bad;
+    const field = (label, id, input, hint) => `<div class="flex flex-col gap-1.5"><label for="${id}" class="text-sm font-medium">${esc(label)}${hint ? ` <span class="font-normal text-muted-foreground">${esc(hint)}</span>` : ""}</label>${input}</div>`;
+    const skills = [...TECH_SKILLS, ...PERSONAL_SKILLS], full = d.mustHaves.length >= 4;
+    return `${subHeading("briefcase", "Roles needed", "Roles Needed", "Hiring for something new, or has the role changed? Send it to Culminate Strategy Group. They’ll update your profile, and Karrie will use it to find your next match.")}
+      ${R.sentNote ? `<div class="k-saved" role="status">${icon("circle-check")}Sent to Culminate. They’ll update your profile, and Karrie will use it for your next match.</div>` : ""}
+      <div class="k-two">
+        <div class="k-sticky">
+          ${roleSummary(R.onFile, "On file with Culminate")}
+          ${R.history.length ? `<p class="k-list-title">Earlier versions · ${R.history.length}</p>${R.history.map((h) => `<div class="k-panel k-role-old"><p class="font-medium">${esc(h.title || "Untitled role")}</p><p class="k-row-sub">${esc([h.team, h.arrangement, h.timing].filter(Boolean).join(" · "))}</p><p class="k-row-when">${h.source === "you" ? `Sent ${esc(h.sentAt)}` : "From your episode"}</p></div>`).join("")}` : ""}
+        </div>
+        <form id="role-form" class="k-panel flex flex-col gap-6" novalidate>
+          <div><p class="k-panel-title">${icon("pencil")}Tell Culminate what you need</p>
+            <p class="text-base leading-relaxed text-muted-foreground">Start from the role on file and change what’s different, or describe a new one.</p></div>
+          <div class="grid grid-cols-2 gap-4">
+            ${field("Role title", "r-title", `<input id="r-title" data-role-field="title" class="${cx(INPUT, err(!d.title.trim()) && INVALID)}" value="${esc(d.title)}" placeholder="e.g. Director of Operations">`)}
+            ${field("Team", "r-team", `<input id="r-team" data-role-field="team" class="${cx(INPUT, err(!d.team.trim()) && INVALID)}" value="${esc(d.team)}" placeholder="e.g. Operations · 12 people">`)}
+          </div>
+          <fieldset class="${cx(err(!d.arrangement) && "rounded-lg outline-2 outline-offset-4 outline-red-500")}"><legend class="mb-2 text-sm font-medium">How you’ll work together</legend>
+            <div class="flex flex-wrap gap-2">${ARRANGEMENTS.map((o) => { const on = d.arrangement === o; return `<button type="button" data-action="role-arr" data-value="${o}" aria-pressed="${on}" class="${cx("flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-foreground/30 hover:bg-secondary")}">${on ? icon("check", "size-3.5") : ""}${o}</button>`; }).join("")}</div></fieldset>
+          <fieldset class="${cx(err(d.mustHaves.length < 2) && "rounded-lg outline-2 outline-offset-4 outline-red-500")}">
+            <div class="mb-2 flex items-baseline justify-between"><legend class="text-sm font-medium">Must-have skills</legend><span class="text-xs text-muted-foreground">${d.mustHaves.length}/4 · pick 2–4</span></div>
+            <div class="flex flex-wrap gap-2">${skills.map((o) => { const on = d.mustHaves.includes(o); return `<button type="button" data-action="role-skill" data-value="${esc(o)}" aria-pressed="${on}"${!on && full ? " disabled" : ""} class="${cx("flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors disabled:opacity-40", on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-foreground/30 hover:bg-secondary")}">${on ? icon("check", "size-3.5") : ""}${esc(o)}</button>`; }).join("")}</div></fieldset>
+          ${field("When do you need someone?", "r-timing", `<select id="r-timing" class="${cx(INPUT, err(!d.timing) && INVALID)}"><option value="">Choose one</option>${TIMINGS.map((t) => `<option${d.timing === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`)}
+          ${field("Anything else Karrie should know?", "r-notes", `<textarea id="r-notes" data-role-field="notes" rows="3" maxlength="400" class="${cx(INPUT, "resize-none")}" placeholder="e.g. We’re opening a second factory, so this person will also hire two plant leads.">${esc(d.notes)}</textarea>`, "(optional)")}
+          <div class="flex items-center justify-between border-t pt-6">
+            <p class="text-sm ${R.errors && !ready ? "" : "text-muted-foreground"}"${R.errors && !ready ? ' role="alert" style="color:var(--csg-coral-deep)"' : ""}>${R.errors && !ready ? "Fill in the highlighted parts to send." : changed ? "Culminate’s team reviews every change before it goes on your profile." : "Change anything above, then send it to Culminate."}</p>
+            <div class="flex items-center gap-3">
+              ${changed ? `<button type="button" class="k-btn k-btn-outline" data-action="role-reset">Undo changes</button>` : ""}
+              <button type="submit" class="k-btn k-btn-coral"${changed ? "" : " disabled"}>${icon("send")}Send to Culminate</button>
+            </div>
+          </div>
+        </form>
+      </div>
       ${homeTile()}`;
   }
 
@@ -498,7 +555,7 @@
 
   /* ---------- Render ---------- */
   const root = document.getElementById("root");
-  const PAGES = { home: homePage, matches: matchesPage, episodes: episodesPage, profile: profilePage, settings: settingsPage };
+  const PAGES = { home: homePage, matches: matchesPage, roles: rolesPage, profile: profilePage, settings: settingsPage };
   function render() {
     const active = document.activeElement, focusId = active && active.id;
     let s1 = null, s2 = null;
@@ -595,7 +652,10 @@
     const d = el.dataset;
     switch (d.action) {
       case "sign-out": saveView(); try { sessionStorage.removeItem(HM_SESSION_KEY); } catch (e) { /* storage unavailable */ } location.href = "../hiring-manager/"; return;
-      case "view": state.view = d.view; state.edit = null; state.savedNote = false; state.open = { matches: null }; render(); return window.scrollTo({ top: 0 });
+      case "view": state.view = d.view; state.edit = null; state.savedNote = false; state.roles.sentNote = false; state.open = { matches: null }; render(); return window.scrollTo({ top: 0 });
+      case "role-arr": { const r = state.roles.draft; r.arrangement = r.arrangement === d.value ? "" : d.value; state.roles.sentNote = false; return render(); }
+      case "role-skill": { const r = state.roles.draft; r.mustHaves = r.mustHaves.includes(d.value) ? r.mustHaves.filter((x) => x !== d.value) : r.mustHaves.length < 4 ? [...r.mustHaves, d.value] : r.mustHaves; state.roles.sentNote = false; return render(); }
+      case "role-reset": state.roles.draft = cleanRole(state.roles.onFile); state.roles.errors = false; return render();
       case "edit-start": state.edit = cleanCard(JSON.parse(JSON.stringify(state.card))); state.editErrors = false; state.chipDrafts = {}; state.savedNote = false; render(); return window.scrollTo({ top: 0 });
       case "edit-cancel": state.edit = null; render(); return window.scrollTo({ top: 0 });
       case "sample-photo": state.edit.photo = APPLICANT.photo; state.photoError = ""; return render();
@@ -623,6 +683,7 @@
   }
   root.addEventListener("input", (e) => {
     const t = e.target;
+    if (t.dataset.roleField) { state.roles.draft[t.dataset.roleField] = t.value; state.roles.sentNote = false; return render(); }
     if (!state.edit) return;
     if (t.dataset.field === "experienceYears") { const digits = t.value.replace(/\D/g, "").slice(0, 2); if (digits !== t.value) t.value = digits; state.edit.experienceYears = digits; return render(); }
     if (t.dataset.field) { state.edit[t.dataset.field] = t.value; return render(); }
@@ -630,6 +691,7 @@
   });
   root.addEventListener("change", (e) => {
     const t = e.target;
+    if (t.id === "r-timing") { state.roles.draft.timing = TIMINGS.includes(t.value) ? t.value : ""; state.roles.sentNote = false; return render(); }
     if (t.id === "e-photo" && t.files && t.files[0]) {
       readPhoto(t.files[0], (url) => { state.edit.photo = url; state.photoError = ""; render(); },
         () => { state.photoError = "That photo couldn’t be read. Try a JPG or PNG image."; render(); });
@@ -640,6 +702,16 @@
     if (t.dataset && t.dataset.chipInput && e.key === "Enter") { e.preventDefault(); addChip(t.dataset.chipInput); }
   });
   root.addEventListener("submit", (e) => {
+    if (e.target.id === "role-form") {
+      e.preventDefault();
+      const R = state.roles;
+      if (!roleChecklist(R.draft).every((c) => c.done)) { R.errors = true; return render(); }
+      if (sameRole(R.draft, R.onFile)) return;
+      R.history = [R.onFile, ...R.history].slice(0, 10);
+      R.onFile = { ...cleanRole(R.draft), source: "you", sentAt: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" }) };
+      R.draft = cleanRole(R.onFile); R.errors = false; R.sentNote = true;
+      saveRoles(); render(); return window.scrollTo({ top: 0 });
+    }
     if (e.target.id !== "edit-form") return;
     e.preventDefault();
     if (!checklist(state.edit).every((c) => c.done)) { state.editErrors = true; return render(); }

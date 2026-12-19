@@ -172,3 +172,12 @@
 .k-tool:hover, .k-tool:focus-visible { background: var(--csg-lavender); border-color: var(--csg-indigo); outline: none; }
 .k-tool::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--csg-navy); color: #fff; font-size: 0.75rem; padding: 0.35rem 0.6rem; border-radius: 0.4rem; opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 20; }
 .k-tool:hover::after, .k-tool:focus-visible::after { opacity: 1; }
+
+/* Roles Needed (hiring manager homepage): the role on file and earlier versions */
+.k-role-card .k-eyebrow { margin-bottom: 0.4rem; }
+.k-role-rows { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.25rem; }
+.k-role-old { padding: 0.9rem 1.1rem; }
+.k-role-old .k-row-when { margin-top: 0.25rem; }
+.k-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.k-role-card .k-row-when { display: flex; align-items: center; gap: 0.35rem; }
+.k-sticky > .k-list-title { margin-top: 1.5rem; }
