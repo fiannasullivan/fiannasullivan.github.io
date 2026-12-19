@@ -57,7 +57,7 @@
     mindset: "Leave every system better than you found it.",
   };
   const PSYCH = { name: "Dr. Marcus Hale", title: "Talent Psychologist, CSG", credentials: "PhD, organizational psychology", photo: "images/psychologist.jpg" };
-  const KARRIE = { name: "Karrie", title: "Host of Uncommon Operator · Culminate Strategy Group", photo: null };
+  const KARRIE = { name: "Karrie", title: "Host of Uncommon Operator · Culminate Strategy Group", photo: "images/karrie-sullivan.jpg" };
   const PODCAST = "Uncommon Operator";
 
   // The role the hiring manager is hiring for
@@ -687,7 +687,7 @@
         </div>
         <button type="button" data-action="modal" data-modal="how" class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("circle-help", "size-4")}How does Culminate find candidates?</button>
         <div class="mt-8 flex items-center gap-3">
-          <div class="flex size-10 items-center justify-center rounded-full bg-primary font-serif text-lg text-primary-foreground">K</div>
+          <img src="${KARRIE.photo}" alt="${esc(KARRIE.name)}" class="size-10 rounded-full object-cover">
           <div><p class="font-serif text-xl italic leading-tight">${esc(KARRIE.name)}</p><p class="text-xs text-muted-foreground">${esc(KARRIE.title)}</p></div>
         </div>
         <div class="mt-10 flex items-center gap-6">
