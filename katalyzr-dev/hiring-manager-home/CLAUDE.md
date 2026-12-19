@@ -7,6 +7,6 @@ A straight copy of the applicant homepage (`../home/`) for the hiring manager si
 - **Your card:** read from and saved to the hiring manager's saved progress (`katalyzr-manager-v2:<username>`), so edits here show on the hiring manager side too. None yet → Elena's sample card.
 - **Saved page/settings:** `katalyzr-hm-home-view-v1:<username>`, separate from the applicant homepage.
 
-Everything else (tiles, wording, journey steps, past matches, styles) is still the applicant's, including text written for applicants. The hiring manager introduction's last step links here with `?stage=introduced` ("Take me home").
+Wording is written for hiring managers (Dec 19, 2026): "your candidate" instead of "your match", the hiring manager's own journey (recorded the episode → accepted Karrie's invitation → card and schedule → matched → read the brief → introduction → decision), past candidates (Daniel, Sofia) with hiring-manager outcomes, and the Episodes tile is now **Your Episode** (their own Uncommon Operator episode plus who has listened). Layout and styles are still the applicant homepage's. The hiring manager introduction's last step links here with `?stage=introduced` ("Take me home").
 
 Files are the same as `../home/` (see `../home/CLAUDE.md`).

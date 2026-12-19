@@ -1,5 +1,5 @@
 /* Katalyzr homepage — HIRING MANAGER side. A copy of the applicant homepage (../home/), set up so "you" is the
-   signed-in hiring manager and your match is the candidate (Jordan). The wording is still the applicant's for now.
+   signed-in hiring manager and your match is the candidate (Jordan), with wording for hiring managers.
    Reached from the end of the hiring manager introduction ("Take me home").
    Layout follows Fianna's sketch: CSG header and four tiles (Your Matches, Episodes,
    Your Profile, Settings). Each sub-page has a Home button to come back. Same branding as Prototype 3.
@@ -49,47 +49,45 @@
   const PSYCH = { name: "Dr. Marcus Hale", photo: "images/psychologist.jpg" };
   const PODCAST = "Uncommon Operator";
 
-  // How far along the applicant is. Prototype 3's last step links here with ?stage=introduced.
+  // How far along the hiring manager is. The end of the hiring manager introduction links here with ?stage=introduced.
   const INTRODUCED = new URLSearchParams(location.search).get("stage") === "introduced";
 
-  // The applicant's 7 steps to the final interview (from the INFO 490 brief)
+  // The hiring manager's steps, from recording the podcast to deciding on the candidate
   const JOURNEY = [
-    { title: "Invitation emailed", note: "Nov 2", done: true },
-    { title: "Accepted your invitation", note: "Nov 3", done: true },
-    { title: "Built your card", note: "Nov 3", done: true },
+    { title: `Recorded your ${PODCAST} episode`, note: "Oct 28 · with Karrie Sullivan", done: true },
+    { title: "Accepted Karrie’s invitation", note: "Nov 2", done: true },
+    { title: "Built your card and set your schedule", note: "Nov 3", done: true },
     { title: "Matched with Jordan Ellis", note: "Chosen by hand by CSG", done: true },
-    { title: `Listened to Jordan’s ${PODCAST} episode`, note: "Nov 5", done: true },
+    { title: "Read Jordan’s Mindset brief", note: "Nov 11 · Written by Dr. Marcus Hale", done: true },
     INTRODUCED
-      ? { title: "Conversation with Dr. Marcus Hale", note: "Nov 12 · Mindset brief approved", done: true }
-      : { title: "Conversation with Dr. Marcus Hale", note: "Scheduled · Thu, Nov 12 · 2:00 PM", current: true },
+      ? { title: "Introduction with Jordan", note: "Nov 12", done: true }
+      : { title: "Introduction with Jordan", note: "Scheduled · Thu, Nov 12 · 2:00 PM", current: true },
     INTRODUCED
-      ? { title: "Introduction with Jordan", note: "Nov 12 · You now have each other’s details", done: true }
-      : { title: "Introduction with Jordan", note: "Scheduled after your conversation with Marcus" },
+      ? { title: "Your decision", note: "Nov 13 · You said yes. Culminate is sharing next steps", done: true }
+      : { title: "Your decision", note: "After your conversation with Jordan" },
   ];
 
-  // Past matches (sample). Jordan opted in to keeping match history, so they show in Your Matches and Episodes.
+  // Past candidates (sample). Kept because match history is on, so they show in Your Matches.
   const PAST_MATCHES = [
     {
       id: "daniel", status: "ended", when: "Aug 2026",
-      outcome: "You met Daniel, and he decided to go in a different direction for the role.",
+      outcome: "You met Daniel and decided not to move forward. Culminate used your reason to choose your next candidate.",
       person: { photo: null, name: "Daniel Okafor", role: "VP of Operations", company: "Northwind Logistics", experienceYears: "14", experience: "Rebuilt Northwind’s fulfillment network across 12 warehouses.", skills: ["Operations", "Data analysis", "Negotiation"], values: ["Ownership", "Speed", "Candor"], workingStyle: ["Highly collaborative", "In-person energy"], personality: ["Direct", "Restless", "Warm"], mindset: "Move fast, then make it repeatable." },
       steps: [
         { title: "Matched with Daniel Okafor", note: "Aug 4", done: true },
-        { title: `Listened to Daniel’s ${PODCAST} episode`, note: "Aug 6", done: true },
-        { title: "Conversation with Dr. Marcus Hale", note: "Aug 11", done: true },
+        { title: "Read Daniel’s Mindset brief", note: "Aug 11", done: true },
         { title: "Introduction with Daniel", note: "Aug 14", done: true },
-        { title: "Introduction ended", note: "Daniel went in a different direction", ended: true },
+        { title: "Introduction ended", note: "You decided not to move forward", ended: true },
       ],
     },
     {
       id: "sofia", status: "ended", when: "Jun 2026",
-      outcome: "You chose not to continue after your conversation with Marcus.",
+      outcome: "Sofia chose not to continue after her conversation with Marcus, so you didn’t meet.",
       person: { photo: null, name: "Sofia Lindqvist", role: "Head of People Operations", company: "Brightline Health", experienceYears: "12", experience: "Built Brightline’s people team from 5 to 90 during its Series B.", skills: ["Team building", "Systems thinking"], values: ["Generosity", "Curiosity", "Humility"], workingStyle: ["Highly collaborative", "Written decisions"], personality: ["Warm", "Reflective", "Playful"], mindset: "People do their best work when they feel seen." },
       steps: [
         { title: "Matched with Sofia Lindqvist", note: "Jun 2", done: true },
-        { title: `Listened to Sofia’s ${PODCAST} episode`, note: "Jun 4", done: true },
-        { title: "Conversation with Dr. Marcus Hale", note: "Jun 9", done: true },
-        { title: "Introduction ended", note: "You chose not to continue", ended: true },
+        { title: "Sofia’s conversation with Dr. Marcus Hale", note: "Jun 9", done: true },
+        { title: "Introduction ended", note: "Sofia chose not to continue", ended: true },
       ],
     },
   ];
@@ -150,7 +148,7 @@
   /* ---------- State ---------- */
   const state = {
     view: "home", // "home" | "matches" | "episodes" | "profile" | "settings"
-    card: loadCard(), // the applicant's saved card
+    card: loadCard(), // the hiring manager's saved card
     edit: null, // Your Profile: a draft copy of the card while editing, or null
     editErrors: false, // show what's missing after a failed save
     chipDrafts: {}, // text typed into each "Add your own" box
@@ -227,7 +225,7 @@
   }
   const initials = (n) => str(n).split(" ").filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
   const avatar = (p, cls) => `<div class="${cx("shrink-0 overflow-hidden bg-muted", cls)}">${p.photo ? `<img src="${esc(p.photo)}" alt="" class="size-full object-cover" data-fallback="${esc(initials(p.name))}">` : `<div class="k-initials">${esc(initials(p.name))}</div>`}</div>`;
-  // Every match, current first. Past ones only if the applicant keeps their match history.
+  // Every candidate, current first. Past ones only if the hiring manager keeps their match history.
   function allMatches() {
     const current = { id: "jordan", status: INTRODUCED ? "introduced" : "current", when: "Nov 2026", person: HIRING_MANAGER, steps: JOURNEY, isCurrent: true };
     return [current, ...(state.settings.keepHistory ? PAST_MATCHES : [])];
@@ -300,9 +298,9 @@
     return `<div class="k-greeting"><p class="k-eyebrow" style="justify-content:center">${icon("sparkles")}${INTRODUCED ? "You’ve been introduced" : "Your introduction is in progress"}</p>
         <h1>Welcome back${first(me().name) ? ", " + esc(first(me().name)) : ""}.</h1></div>
       <div class="k-tiles">
-        ${tile("matches", "heart", "Your Matches", `Your current match is ${esc(other.name)}${other.company ? `, ${esc(other.company)}` : ""}.`, "See why you were matched", state.settings.keepHistory ? `1 current · ${PAST_MATCHES.length} past` : "1 current")}
-        ${tile("episodes", "headphones", "Episodes", `Get to know hiring managers through their ${PODCAST} episode, starting with ${esc(first(other.name))}’s.`, "Listen or skim", state.settings.keepHistory ? `${1 + PAST_MATCHES.length} episodes` : "1 episode")}
-        ${tile("profile", "profile-card", "Your Profile", "The card your match sees first: how you think and work, not a résumé.", "View your card", "Complete")}
+        ${tile("matches", "heart", "Your Matches", `Your current candidate is ${esc(other.name)}${other.company ? `, ${esc(other.company)}` : ""}.`, "See why you were matched", state.settings.keepHistory ? `1 current · ${PAST_MATCHES.length} past` : "1 current")}
+        ${tile("episodes", "headphones", "Your Episode", `Your ${PODCAST} episode with Karrie. Every candidate listens to it before they meet you.`, "Listen back", `Heard by ${esc(first(other.name))}`)}
+        ${tile("profile", "profile-card", "Your Profile", "The card your candidate sees first: how you lead and work, not a job posting.", "View your card", "Complete")}
         ${tile("settings", "settings", "Settings", "Notifications, what Katalyzr keeps, and opting out.", "Manage settings", "")}
       </div>`;
   }
@@ -313,7 +311,7 @@
       const o = overlap(m.person), hl = new Set([...o.skills, ...o.values, ...o.style].map((x) => x.toLowerCase()));
       const why = (title, ic, items) => `<div class="k-panel"><p class="k-panel-title">${icon(ic)}${title} · ${items.length}</p>${items.length ? chips(items) : '<p class="text-sm text-muted-foreground">Complementary rather than shared</p>'}</div>`;
       return `<div class="k-two">
-        <div>${profileCard(m.person, m.isCurrent ? "Current match" : "Past match", hl)}</div>
+        <div>${profileCard(m.person, m.isCurrent ? "Your candidate" : "Past candidate", hl)}</div>
         <div>
           <div class="k-panel">${fitRing(fitScore(m.person))}</div>
           ${m.outcome ? `<div class="k-panel"><p class="k-panel-title">${icon("history")}How it ended</p><p class="text-base leading-relaxed">${esc(m.outcome)}</p></div>` : ""}
@@ -322,13 +320,13 @@
         </div>
       </div>`;
     };
-    return `${subHeading("heart", "Your matches", "Your Matches", "Every match is chosen by hand by Culminate Strategy Group. You can’t browse hiring managers: you get one introduction at a time. Click a match to see their card.")}
-      <p class="k-list-title">Current match</p>
+    return `${subHeading("heart", "Your matches", "Your Matches", "Every candidate is chosen by hand by Culminate Strategy Group. There’s no stack of résumés: you meet one candidate at a time. Click a match to see their card.")}
+      <p class="k-list-title">Current candidate</p>
       <div class="k-list">${matchRow("matches", current, detail(current))}</div>
-      <p class="k-list-title">Past matches${state.settings.keepHistory ? ` · ${past.length}` : ""}</p>
+      <p class="k-list-title">Past candidates${state.settings.keepHistory ? ` · ${past.length}` : ""}</p>
       ${state.settings.keepHistory
-        ? (past.length ? `<div class="k-list">${past.map((m) => matchRow("matches", m, detail(m))).join("")}</div>` : `<div class="k-empty">${icon("history", "size-6")}<p>No past matches yet. When an introduction ends, it’ll be kept here.</p></div>`)
-        : `<div class="k-empty">${icon("lock", "size-6")}<p>Katalyzr only keeps past matches if you opt in.</p><button type="button" class="k-link" data-action="view" data-view="settings">Turn on match history in Settings</button></div>`}
+        ? (past.length ? `<div class="k-list">${past.map((m) => matchRow("matches", m, detail(m))).join("")}</div>` : `<div class="k-empty">${icon("history", "size-6")}<p>No past candidates yet. When an introduction ends, it’ll be kept here.</p></div>`)
+        : `<div class="k-empty">${icon("lock", "size-6")}<p>Katalyzr only keeps past candidates if you opt in.</p><button type="button" class="k-link" data-action="view" data-view="settings">Turn on match history in Settings</button></div>`}
       ${homeTile()}`;
   }
 
@@ -339,54 +337,55 @@
     return next ? `Next: ${next.title.replace("Conversation with", "your conversation with")} · ${next.note.replace(/^Scheduled · /, "")}` : "";
   }
 
-  // Episodes: each match's Uncommon Operator episode, current match first.
+  // Your Episode: the hiring manager's own Uncommon Operator episode, which every candidate listens to before meeting them.
   // Prototype: the transcript, download and notes icons show what they are but don't do anything yet.
-  const EPISODE_LENGTHS = { elena: "58 min", daniel: "51 min", sofia: "46 min" };
   function episodesPage() {
-    const [current, ...past] = allMatches();
+    const [current, ...past] = allMatches(), p = me();
     const tools = `<div class="k-tools" aria-label="Episode tools">
         <button type="button" class="k-tool" data-tip="Read the transcript" aria-label="Read the transcript">${icon("file-text", "size-4")}</button>
         <button type="button" class="k-tool" data-tip="Download the episode" aria-label="Download the episode">${icon("download", "size-4")}</button>
         <button type="button" class="k-tool" data-tip="Jot down quick notes" aria-label="Jot down quick notes">${icon("notebook-pen", "size-4")}</button>
       </div>`;
-    const episode = (m) => {
-      const p = m.person, len = EPISODE_LENGTHS[m.id] || "About an hour";
-      return `<div class="k-episode${m.isCurrent ? " is-current" : ""}">
+    const heard = (m) => `<div class="k-episode">
+        ${avatar(m.person, "k-row-avatar")}
+        <div class="k-episode-main">
+          <p class="k-episode-title">${esc(m.person.name)}</p>
+          <p class="k-row-sub">${m.isCurrent ? "Your current candidate · listened before meeting you" : `Past candidate, ${esc(m.when)}`}</p>
+        </div>
+      </div>`;
+    return `${subHeading("headphones", "Your episode", "Your Episode", `Your ${PODCAST} conversation with Karrie. Every candidate Culminate introduces you to listens to it first, so they know how you think before you meet.`)}
+      <p class="k-list-title">Your episode</p>
+      <div class="k-episode is-current">
         ${avatar(p, "k-row-avatar")}
         <div class="k-episode-main">
-          <p class="k-episode-show">${icon("headphones", "size-3.5")}${PODCAST} · ${esc(len)}</p>
+          <p class="k-episode-show">${icon("headphones", "size-3.5")}${PODCAST} · 58 min</p>
           <p class="k-episode-title">${p.mindset ? `“${esc(String(p.mindset).replace(/[.”"]+$/, ""))}”` : esc(p.name)}</p>
-          <p class="k-row-sub">${esc(p.name)}${p.company ? ` · ${esc(p.company)}` : ""}${m.isCurrent ? " · your current match" : ` · past match, ${esc(m.when)}`}</p>
+          <p class="k-row-sub">${esc(p.name)}${p.company ? ` · ${esc(p.company)}` : ""} · with Karrie Sullivan</p>
         </div>
         ${tools}
-      </div>`;
-    };
-    return `${subHeading("headphones", "Episodes", "Episodes", `Every hiring manager you’re matched with has been on Karrie’s ${PODCAST} podcast. Listen to the whole episode, or skim the transcript and notes. Your place is saved.`)}
-      <p class="k-list-title">Your current match</p>
-      ${episode(current)}
-      <p class="k-list-title">From past matches${state.settings.keepHistory ? ` · ${past.length}` : ""}</p>
-      ${state.settings.keepHistory
-        ? (past.length ? past.map(episode).join("") : `<div class="k-empty">${icon("headphones", "size-6")}<p>Episodes from past matches will show up here.</p></div>`)
-        : `<div class="k-empty">${icon("lock", "size-6")}<p>Katalyzr only keeps past matches if you opt in.</p><button type="button" class="k-link" data-action="view" data-view="settings">Turn on match history in Settings</button></div>`}
+      </div>
+      <p class="k-list-title">Who’s listened</p>
+      ${heard(current)}
+      ${state.settings.keepHistory ? past.map(heard).join("") : ""}
       ${homeTile()}`;
   }
 
   function profilePage() {
     if (state.edit) return editProfilePage();
     const list = checklist(state.card), done = list.filter((c) => c.done).length;
-    return `${subHeading("profile-card", "Your profile", "Your Profile", `This is the card ${esc(first(them().name))} sees first. It describes how you think and work, not your résumé.`)}
+    return `${subHeading("profile-card", "Your profile", "Your Profile", `This is the card ${esc(first(them().name))} sees first. It describes how you lead and work, not a job posting.`)}
       ${state.savedNote ? `<div class="k-saved" role="status">${icon("circle-check")}Your card is saved. ${esc(first(them().name))} will see the updated version.</div>` : ""}
       <div class="k-two">
         <div>${profileCard(me(), "You")}</div>
         <div>
           <div class="k-panel"><p class="k-panel-title">${icon("profile-card")}Keep it current</p>
-            <p class="text-base leading-relaxed">Changed roles, or found a better way to describe how you work? Update your card any time.</p>
+            <p class="text-base leading-relaxed">Team changed, or found a better way to describe how you lead? Update your card any time.</p>
             <button type="button" class="k-btn k-btn-coral mt-4" data-action="edit-start">${icon("pencil")}Edit your card</button></div>
           <div class="k-panel"><p class="k-panel-title">${icon("circle-check")}${done === list.length ? "Card complete" : `${done} of ${list.length} complete`}</p>
             <p class="text-base leading-relaxed">${done === list.length ? "All 8 sections are filled in: photo, name and role, experience, key skills, values, working style, personality and mindset." : "Some sections still need filling in."}</p></div>
           <div class="k-panel"><p class="k-panel-title">${icon("lock")}Who can see it</p>
-            <p class="text-base leading-relaxed">Only your current match and Culminate Strategy Group. Katalyzr isn’t public, and nobody can browse cards.</p></div>
-          <div class="k-panel"><p class="k-panel-title">${icon("history")}Next time</p><p class="text-base leading-relaxed">${state.settings.keepCard ? "Your card is saved, so if this introduction doesn’t work out you can skip straight to your next match." : "Your card won’t be kept after this introduction. You can change that in Settings."}</p></div>
+            <p class="text-base leading-relaxed">Only the candidate you’re introduced to and Culminate Strategy Group. Katalyzr isn’t public, and nobody can browse cards.</p></div>
+          <div class="k-panel"><p class="k-panel-title">${icon("history")}Next time</p><p class="text-base leading-relaxed">${state.settings.keepCard ? "Your card is saved, so your next candidate can be introduced without you building it again." : "Your card won’t be kept after this introduction. You can change that in Settings."}</p></div>
         </div>
       </div>
       ${homeTile()}`;
@@ -469,12 +468,12 @@
       <button type="button" role="switch" class="k-switch" aria-checked="${state.settings[key]}" aria-label="${esc(title)}" data-action="toggle" data-key="${key}"></button></div>`;
     return `${subHeading("settings", "Settings", "Settings", "Choose what Katalyzr keeps and how it reaches you. You can opt out at any time.")}
       <div class="k-panel"><p class="k-panel-title">${icon("bell")}Notifications</p>
-        ${sw("email", "Email me about next steps", "Reminders before conversations and when it’s your turn to do something.")}</div>
+        ${sw("email", "Email me about next steps", "Reminders before conversations, and when a candidate’s times or Mindset brief are ready.")}</div>
       <div class="k-panel"><p class="k-panel-title">${icon("lock")}What Katalyzr keeps</p>
-        ${sw("keepHistory", "Keep my match history", "Save past matches in Your Matches. Off unless you opt in.")}
-        ${sw("keepCard", "Keep my card for next time", "If this introduction doesn’t work out, skip building your card and go straight to your next match.")}</div>
+        ${sw("keepHistory", "Keep my match history", "Save past candidates in Your Matches. Off unless you opt in.")}
+        ${sw("keepCard", "Keep my card for next time", "If this introduction doesn’t work out, your next candidate is introduced with the card you already have.")}</div>
       <div class="k-panel k-danger"><p class="k-panel-title">${icon("log-out")}Opt out</p>
-        <div class="k-setting"><div><p>Opt out of Katalyzr</p><p>Stop all introductions and contact. Your details won’t be shared with any hiring manager.</p></div>
+        <div class="k-setting"><div><p>Opt out of Katalyzr</p><p>Stop all introductions and contact. Your details won’t be shared with any candidate.</p></div>
           <button type="button" class="k-btn k-btn-outline" data-action="modal" data-modal="optout">${icon("log-out")}Opt out</button></div></div>
       ${homeTile()}`;
   }
@@ -482,7 +481,7 @@
   function optedOutPage() {
     return `<div class="k-greeting" style="max-width:36rem;margin:2rem auto"><span class="k-icon-tile" style="margin:0 auto 1.25rem;width:4rem;height:4rem">${icon("circle-check")}</span>
       <h1>You’ve opted out.</h1>
-      <p class="k-lede" style="margin-left:auto;margin-right:auto">We won’t contact you about Katalyzr again, and your details won’t be shared with any hiring manager.</p>
+      <p class="k-lede" style="margin-left:auto;margin-right:auto">We won’t introduce you to any more candidates, and your details won’t be shared with anyone new.</p>
       <div style="margin-top:1.75rem"><button type="button" class="k-btn k-btn-outline" data-action="undo-optout">${icon("rotate-ccw")}Changed your mind? Undo</button></div></div>`;
   }
 
@@ -492,7 +491,7 @@
       <div class="k-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <p class="k-eyebrow">${icon("log-out")}Opt out</p>
         <h2 id="modal-title" class="k-h1" style="font-size:1.9rem">Opt out of Katalyzr?</h2>
-        <p class="k-lede">We’ll stop contacting you, end your current introduction, and won’t share your details with any hiring manager.</p>
+        <p class="k-lede">We’ll stop introducing candidates, end your current introduction, and won’t share your details with anyone new.</p>
         <div class="k-modal-actions"><button type="button" class="k-btn k-btn-outline" data-action="close-modal">Cancel</button><button type="button" class="k-btn k-btn-navy" data-action="confirm-optout">${icon("log-out")}Opt out</button></div>
       </div>`;
   }
