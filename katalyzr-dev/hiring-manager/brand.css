@@ -142,3 +142,11 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 
 /* Sign-in page: numbered steps */
 .k-step-n { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 999px; background: var(--accent); color: var(--accent-foreground); font-family: var(--font-instrument), sans-serif; font-weight: 600; }
+
+/* Bigger small text (testers said it was too small), the same as the applicant side and homepage */
+.text-xs { font-size: 0.8125rem !important; line-height: 1.2rem !important; }
+.text-sm { font-size: 0.9375rem !important; line-height: 1.4rem !important; }
+.text-\[11px\] { font-size: 0.75rem !important; }
+.text-\[10px\] { font-size: 0.6875rem !important; }
+/* Karrie's photo on the invitation, the same size as on the applicant side */
+.k-inviter-photo { width: 4rem; height: 4rem; border-radius: 999px; object-fit: cover; flex-shrink: 0; }

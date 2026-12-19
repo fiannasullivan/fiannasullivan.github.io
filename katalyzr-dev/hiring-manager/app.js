@@ -687,8 +687,8 @@
         </div>
         <button type="button" data-action="modal" data-modal="how" class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("circle-help", "size-4")}How does Culminate find candidates?</button>
         <div class="mt-8 flex items-center gap-3">
-          <img src="${KARRIE.photo}" alt="${esc(KARRIE.name)}" class="size-10 rounded-full object-cover">
-          <div><p class="font-serif text-xl italic leading-tight">${esc(KARRIE.name)}</p><p class="text-xs text-muted-foreground">${esc(KARRIE.title)}</p></div>
+          <img src="${KARRIE.photo}" alt="${esc(KARRIE.name)}" class="k-inviter-photo">
+          <div><span class="font-medium">${esc(KARRIE.name)}</span><span class="text-sm text-muted-foreground"> · ${esc(KARRIE.title)}</span></div>
         </div>
         <div class="mt-10 flex items-center gap-6">
           ${button({ size: "lg", className: "csg-cta h-12 gap-2 rounded-full px-6 text-base", attrs: 'data-action="goto" data-step="build"', content: "Accept invitation" + icon("arrow-right", "size-4") })}
