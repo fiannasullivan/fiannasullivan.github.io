@@ -162,7 +162,8 @@
   function blankAccount() { return { signedIn: false, username: "", password: "", confirm: "", show: false, errors: {}, checking: false }; }
   function freshLinkedIn() { return { url: "", status: "idle", error: "", imported: false, result: null }; }
   function freshBookings() {
-    const blank = () => ({ month: null, date: null, time: null, confirmed: false, skipped: false });
+    // options (hiring manager call only): the 3 times you offer; the hiring manager picks one (date + time)
+    const blank = () => ({ month: null, date: null, time: null, confirmed: false, skipped: false, options: [] });
     return { psychologist: blank(), "hiring-manager": blank() };
   }
   let timers = [];
@@ -224,7 +225,8 @@
           const b = d.booking[k];
           if (!b || typeof b !== "object") continue;
           const okDate = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date), okTime = SLOT_TIMES.includes(b.time);
-          state.booking[k] = { month: typeof b.month === "string" ? b.month : null, date: okDate ? b.date : null, time: okTime ? b.time : null, confirmed: b.confirmed === true && okDate && okTime, skipped: b.skipped === true };
+          const options = Array.isArray(b.options) ? b.options.filter((o) => o && typeof o.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.date) && SLOT_TIMES.includes(o.time)).slice(0, 3).map((o) => ({ date: o.date, time: o.time })) : [];
+          state.booking[k] = { month: typeof b.month === "string" ? b.month : null, date: okDate ? b.date : null, time: okTime ? b.time : null, confirmed: b.confirmed === true && okDate && okTime, skipped: b.skipped === true, options };
         }
       }
       state.optedOut = d.optedOut === true;
@@ -274,6 +276,12 @@
   function devBook(kind) {
     const b = state.booking[kind];
     if (b.confirmed) return;
+    if (kind === "hiring-manager") { // offer 3 times on different days; the hiring manager picks the first
+      const { start, end } = bookingWindow(kind);
+      b.options = [];
+      for (const d = new Date(start); d <= end && b.options.length < 3; d.setDate(d.getDate() + 1)) { const t = slotsFor(kind, ymd(d)); if (t.length) b.options.push({ date: ymd(d), time: t[0] }); }
+      return sendOptions();
+    }
     const { start, end } = bookingWindow(kind);
     for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
       const times = slotsFor(kind, ymd(d));
@@ -1125,7 +1133,7 @@
         ${callControl("toggle-mic", c.mic, c.mic ? "Mute" : "Unmute", icon(c.mic ? "mic" : "mic-off", "size-5"))}
         ${callControl("toggle-cam", c.cam, c.cam ? "Turn camera off" : "Turn camera on", icon(c.cam ? "video" : "video-off", "size-5"))}
         ${callControl("toggle-captions", c.captions, c.captions ? "Hide captions" : "Show captions", icon("captions", "size-5"))}
-        <span class="k-call-length ml-4">${icon("clock", "size-4")}About ${LENGTH[state.step] || "30 minutes"}</span>
+        ${LENGTH[state.step] ? `<span class="k-call-length ml-4">${icon("clock", "size-4")}About ${LENGTH[state.step]}</span>` : ""}
         <button type="button" data-action="end-call" data-next="${cfg.next}" class="ml-2 flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-medium text-white hover:bg-red-700">${icon("phone-off", "size-4")}End call</button>
       </div>
     </section>`;
@@ -1225,7 +1233,7 @@
   // A real build would read the psychologist's and hiring manager's calendars.
   // Hour-long blocks, like the hiring manager's schedule (8:00 AM to 6:00 PM, Central)
   const SLOT_TIMES = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
-  const LENGTH = { psychologist: "30 minutes", "hiring-manager": "45 minutes" };
+  const LENGTH = { psychologist: "30 minutes" }; // the hiring manager decides how long their call runs
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const fromYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
   const prettyDay = (s) => fromYmd(s).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -1261,6 +1269,68 @@
     try { return Date.now() >= bookedStart(kind).getTime(); } catch (e) { return false; }
   };
 
+  // Hiring manager call: offer 3 times on 3 different days; the hiring manager picks the one that suits them
+  function sendOptions() {
+    const b = state.booking["hiring-manager"];
+    if (b.options.length < 3) return;
+    b.options.sort((x, y) => (x.date + String(SLOT_TIMES.indexOf(x.time)).padStart(2, "0")).localeCompare(y.date + String(SLOT_TIMES.indexOf(y.time)).padStart(2, "0")));
+    // Until there's a backend, the hiring manager "picks" the earliest of your 3 times right away
+    Object.assign(b, { date: b.options[0].date, time: b.options[0].time, confirmed: true });
+  }
+  function pickThree(cfg) {
+    const kind = "hiring-manager", b = state.booking[kind], { start, end } = bookingWindow(kind), who = firstName(cfg.remote.name);
+    const view = b.date && slotsFor(kind, b.date).length ? b.date : null; // the day whose times are showing
+    const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const lead = (first.getDay() + 6) % 7, days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const startMonth = new Date(start.getFullYear(), start.getMonth(), 1);
+    const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
+    const optOn = (ds) => b.options.find((o) => o.date === ds);
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span class="k-cal-day is-blank"></span>');
+    for (let n = 1; n <= days; n++) {
+      const ds = ymd(new Date(month.getFullYear(), month.getMonth(), n)), open = slotsFor(kind, ds).length > 0, sel = view === ds, has = !!optOn(ds);
+      cells.push(open
+        ? `<button type="button" class="${cx("k-cal-day is-open", has && "has-times", sel && "is-selected")}" data-action="cal-day" data-kind="${kind}" data-date="${ds}" aria-pressed="${sel}" aria-label="${prettyDay(ds)}${has ? ", one of your times" : ""}">${n}</button>`
+        : `<span class="k-cal-day" aria-hidden="true">${n}</span>`);
+    }
+    const full = b.options.length >= 3, mine = view ? optOn(view) : null;
+    const times = view ? slotsFor(kind, view) : [];
+    const slot = (i) => { const o = b.options[i];
+      return o ? `<li class="k-pick3-item"><span class="k-pick3-n">${i + 1}</span><span class="k-pick3-text"><span class="font-medium">${esc(shortDay(o.date))}</span><span class="text-sm text-muted-foreground">${o.time} CT</span></span><button type="button" data-action="pick3-remove" data-index="${i}" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Remove ${esc(prettyDay(o.date))} at ${o.time}">${icon("x", "size-4")}</button></li>`
+        : `<li class="k-pick3-item is-empty"><span class="k-pick3-n">${i + 1}</span><span class="text-sm text-muted-foreground">Pick a day and time</span></li>`; };
+    return `<section aria-label="Offer 3 times" class="${cx("rounded-2xl border bg-card p-8", anim("animate-in fade-in duration-500"))}">
+      <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("calendar-check", "size-4")}Offer 3 times</p>
+      <h2 class="font-serif text-3xl leading-tight">When works for you?</h2>
+      <p class="mt-2 text-base text-muted-foreground">Pick 3 times on 3 different days. ${esc(who)} will choose the one that works best for her.${state.booking.psychologist.confirmed ? ` Days open after your conversation with Marcus on ${esc(shortDay(state.booking.psychologist.date))}.` : ""}</p>
+      <div class="k-cal mt-6">
+        <div>
+          <div class="k-cal-head">
+            <button type="button" class="k-cal-nav" data-action="cal-month" data-kind="${kind}" data-dir="-1"${canPrev ? "" : " disabled"} aria-label="Previous month">${icon("chevron-left", "size-4")}</button>
+            <p class="font-serif text-lg">${month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
+            <button type="button" class="k-cal-nav" data-action="cal-month" data-kind="${kind}" data-dir="1"${canNext ? "" : " disabled"} aria-label="Next month">${icon("chevron-right", "size-4")}</button>
+          </div>
+          <div class="k-cal-grid">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
+          <p class="mt-3 flex items-center gap-4 text-xs text-muted-foreground"><span class="flex items-center gap-2"><span class="k-cal-key"></span>Available</span><span class="flex items-center gap-2"><span class="k-cal-key has-times"></span>One of your times</span></p>
+        </div>
+        <div class="k-cal-times">
+          ${view
+            ? `<p class="mb-3 text-sm font-medium">${esc(prettyDay(view))}</p>
+               ${full && !mine ? `<p class="mb-3 text-xs text-muted-foreground">You’ve picked 3 times. Remove one to pick this day instead.</p>` : ""}
+               <div class="flex flex-col gap-2">${times.map((t) => { const on = !!mine && mine.time === t; return `<button type="button" class="${cx("k-cal-time", on && "is-selected")}" data-action="pick3-time" data-date="${view}" data-time="${t}" aria-pressed="${on}"${full && !mine ? " disabled" : ""}>${t}</button>`; }).join("")}</div>`
+            : `<div class="k-cal-empty">${icon("calendar-check", "size-6")}<p>Choose a day to see open times.</p></div>`}
+        </div>
+      </div>
+      <div class="mt-6 border-t pt-6">
+        <p class="mb-3 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Your 3 times</p>
+        <ol class="k-pick3-list">${[0, 1, 2].map(slot).join("")}</ol>
+      </div>
+      <div class="mt-6 flex items-center justify-between border-t pt-6">
+        <p class="flex items-center gap-2 text-xs text-muted-foreground">${icon("clock", "size-3.5")}Times shown in Central Time (CT)</p>
+        ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: `data-action="pick3-send"${full ? "" : " disabled"}`, content: icon("send", "size-4") + (full ? `Send my 3 times to ${esc(who)}` : `Pick ${3 - b.options.length} more time${3 - b.options.length === 1 ? "" : "s"}`) })}
+      </div>
+    </section>`;
+  }
   function bookingCalendar(kind, cfg) {
     const b = state.booking[kind], { start } = bookingWindow(kind);
     const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
@@ -1325,14 +1395,15 @@
           <p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">${icon("sparkles", "size-3.5 text-brass")}${hl.size} shared traits on your cards</p>
           ${kind === "hiring-manager" && state.brief.approved ? `<p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">${icon("circle-check", "size-3.5 text-primary")}${esc(firstName(MATCH.name))} has read your approved Mindset brief</p>` : ""}
         </aside>
-        ${kind === "psychologist" && state.call.ended ? (state.brief.ready ? safe("Mindset brief", mindsetBrief) : briefPending()) : state.call.joined ? safe("video call", () => videoCall(cfg)) : !state.booking[kind].confirmed ? `<div>${safe("booking calendar", () => bookingCalendar(kind, cfg))}${kind === "psychologist" ? whoBenefits() : ""}</div>` : `<div><section aria-label="Join the call" class="k-booked flex aspect-video flex-col items-center justify-center gap-6 rounded-2xl bg-card p-10 text-center">
+        ${kind === "psychologist" && state.call.ended ? (state.brief.ready ? safe("Mindset brief", mindsetBrief) : briefPending()) : state.call.joined ? safe("video call", () => videoCall(cfg)) : !state.booking[kind].confirmed ? `<div>${kind === "hiring-manager" ? safe("pick 3 times", () => pickThree(cfg)) : safe("booking calendar", () => bookingCalendar(kind, cfg))}${kind === "psychologist" ? whoBenefits() : ""}</div>` : `<div><section aria-label="Join the call" class="k-booked flex aspect-video flex-col items-center justify-center gap-6 rounded-2xl bg-card p-10 text-center">
           <div class="flex items-center -space-x-4">
             ${avatar(a, "size-20 rounded-full border-4 border-card")}${avatar(cfg.remote, "size-20 rounded-full border-4 border-card")}${kind === "hiring-manager" ? avatar(PSYCH, "size-20 rounded-full border-4 border-card") : ""}
           </div>
           <div>
             <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">${icon("calendar-check", "size-4")}Booked for ${esc(prettyDay(state.booking[kind].date))} · ${state.booking[kind].time} CT</p>
             <p class="mt-2 font-serif text-3xl">You’re booked with ${esc(cfg.remote.name)}.</p>
-            <p class="k-length mt-3">${icon("clock", "size-4")}About ${LENGTH[kind]}</p>
+            ${kind === "hiring-manager" && state.booking[kind].options.length ? `<p class="mt-1 text-sm text-muted-foreground">${esc(firstName(cfg.remote.name))} picked this from the 3 times you offered.</p>` : ""}
+            ${LENGTH[kind] ? `<p class="k-length mt-3">${icon("clock", "size-4")}About ${LENGTH[kind]}</p>` : ""}
             <p class="mt-2 text-sm text-muted-foreground">${callIsOpen(kind) ? "In the real Katalyzr, this opens at your booked time." : `The call opens at ${state.booking[kind].time} on ${esc(prettyDay(state.booking[kind].date))}. We’ll email a reminder the day before.`}</p>
           </div>
           <div class="flex items-center gap-3">
@@ -1572,6 +1643,14 @@
       }
       case "cal-day": { const b = state.booking[el.dataset.kind]; b.date = el.dataset.date; b.time = null; return render(); }
       case "cal-time": state.booking[el.dataset.kind].time = el.dataset.time; return render();
+      case "pick3-time": { // one time per day: picking another time on the same day swaps it; picking it again removes it
+        const b = state.booking["hiring-manager"], d = el.dataset.date, t = el.dataset.time, i = b.options.findIndex((o) => o.date === d);
+        if (i >= 0) { if (b.options[i].time === t) b.options.splice(i, 1); else b.options[i] = { date: d, time: t }; }
+        else if (b.options.length < 3) b.options.push({ date: d, time: t });
+        return render();
+      }
+      case "pick3-remove": state.booking["hiring-manager"].options.splice(Number(el.dataset.index), 1); return render();
+      case "pick3-send": sendOptions(); render(true); window.scrollTo({ top: 0, behavior: "smooth" }); return;
       case "cal-confirm": { const b = state.booking[el.dataset.kind]; if (b.date && b.time) { b.confirmed = true; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); } return; }
       case "cal-reschedule": { const b = state.booking[el.dataset.kind]; b.confirmed = false; b.skipped = false; return render(); }
       case "end-call":

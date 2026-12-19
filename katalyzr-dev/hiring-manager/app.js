@@ -3,7 +3,7 @@
    Applicant Prototype (../applicant/). Flow (from the "Hiring manager flow" board, updated to match the
    applicant prototype): sign in → personal invitation from Karrie → build your card (drafted from your
    episode) → set your schedule → flip to see the candidate CSG chose by hand → request the introduction →
-   read the candidate's approved Mindset brief → see the time they booked (change it if needed) → hold the interview → yes / no → complete.
+   read the candidate's approved Mindset brief → pick one of the 3 times they offered → hold the interview → yes / no → complete.
    No matching bot: Culminate Strategy Group chooses the match by hand. */
 (function () {
   "use strict";
@@ -61,7 +61,7 @@
   const PODCAST = "Uncommon Operator";
 
   // Step 2: the times the hiring manager is free to meet, in 1-hour blocks (8:00 AM to 6:00 PM, Central).
-  // The interview is 45 minutes, so each block leaves a little downtime. The candidate picks their time from these.
+  // Hour-long blocks leave room between calls. The candidate offers 3 of these times; the hiring manager picks one.
   const AVAIL_TIMES = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
   const MIN_AVAIL = 3; // at least this many times, so the candidate has a real choice
   const AVAIL_WEEKS = 4; // how far ahead they can set times
@@ -83,7 +83,7 @@
   const INTERVIEW = {
     eyebrow: "Step 5 · The introduction",
     title: `Now, meet ${firstName(MATCH.name)}.`,
-    description: "Marcus will open the call and introduce you both, then step back. About 45 minutes.",
+    description: "Marcus will open the call and introduce you both, then step back.",
     callTitle: `Katalyzr · Introduction with ${MATCH.name}`,
     remote: { name: MATCH.name, title: `${MATCH.role}, ${MATCH.company}`, photo: MATCH.photo },
     caption: "“I listened to your episode twice. The part about written decisions really stuck with me.”",
@@ -150,8 +150,9 @@
     decision: { choice: null, reason: "", note: "", sent: false }, // decision: yes / no after the interview
   };
   function freshBookings() {
-    // by: "candidate" (picked from your schedule) or "you" (you changed it); was: the candidate's pick, kept while you change it
-    const blank = () => ({ month: null, date: null, time: null, confirmed: false, skipped: false, by: "candidate", was: null });
+    // offered: the 3 times the candidate picked from your schedule; you choose one of them (by: "offer"),
+    // or another time from your schedule if none work (by: "you", mode: "calendar")
+    const blank = () => ({ month: null, date: null, time: null, confirmed: false, skipped: false, by: "offer", offered: [], mode: "offers" });
     return { interview: blank() };
   }
   let timers = [];
@@ -225,8 +226,8 @@
       const b = d.booking && d.booking.interview;
       if (b && typeof b === "object") {
         const okDate = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date), okTime = AVAIL_TIMES.includes(b.time);
-        const was = b.was && typeof b.was === "object" && typeof b.was.date === "string" && AVAIL_TIMES.includes(b.was.time) ? { date: b.was.date, time: b.was.time } : null;
-        state.booking.interview = { month: typeof b.month === "string" ? b.month : null, date: okDate ? b.date : null, time: okTime ? b.time : null, confirmed: b.confirmed === true && okDate && okTime, skipped: b.skipped === true, by: b.by === "you" ? "you" : "candidate", was };
+        const offered = Array.isArray(b.offered) ? b.offered.filter((o) => o && typeof o.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.date) && AVAIL_TIMES.includes(o.time)).slice(0, 3).map((o) => ({ date: o.date, time: o.time })) : [];
+        state.booking.interview = { month: typeof b.month === "string" ? b.month : null, date: okDate ? b.date : null, time: okTime ? b.time : null, confirmed: b.confirmed === true && okDate && okTime, skipped: b.skipped === true, by: b.by === "you" ? "you" : "offer", offered, mode: b.mode === "calendar" ? "calendar" : "offers" };
       }
       state.optedOut = d.optedOut === true;
       state.optOutReason = str(d.optOutReason);
@@ -253,8 +254,10 @@
     if (idx > STEPS.indexOf("match")) { state.intro.requested = true; state.passed.done = false; }
     if (idx > STEPS.indexOf("brief")) state.briefRead = true;
     // Dev logins: jumping to or past the interview books it, so "Join video call" works right away ("Change date" still opens the calendar)
-    // The candidate books their interview from your schedule (in the real app they pick it on their side)
-    if (idx >= STEPS.indexOf("interview")) candidateBooks();
+    // The candidate offers 3 times from your schedule (in the real app they pick them on their side)
+    if (idx >= STEPS.indexOf("interview")) candidateOffers();
+    // Dev logins: jumping past the interview picks the first offered time, so later pages have a booked call
+    if (isDev() && idx > STEPS.indexOf("interview") && !state.booking.interview.confirmed && state.booking.interview.offered[0]) Object.assign(state.booking.interview, { ...state.booking.interview.offered[0], confirmed: true, by: "offer" });
     state.step = step;
     state.showErrors = false;
     state.scheduleErrors = false;
@@ -266,16 +269,19 @@
     render(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  // Jordan picks the first open time on your schedule (stands in for the candidate booking on their side)
-  function candidateBooks() {
+  // Jordan offers 3 times from your schedule, on different days where possible (stands in for the candidate
+  // picking them on their side until there's a backend)
+  function candidateOffers() {
     const b = state.booking.interview;
-    if (b.confirmed || b.was) return; // already booked, or you're in the middle of changing it
+    if (b.offered.length === 3) return;
     if (availCount() < MIN_AVAIL) fillSampleAvailability();
-    const { start, end } = bookingWindow("interview");
-    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const times = slotsFor("interview", ymd(d));
-      if (times.length) { Object.assign(b, { month: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), date: ymd(d), time: times[0], confirmed: true, by: "candidate", was: null }); return; }
-    }
+    const { start, end } = bookingWindow("interview"), all = [];
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) for (const t of slotsFor("interview", ymd(d))) all.push({ date: ymd(d), time: t });
+    const picks = [];
+    for (const o of all) if (picks.length < 3 && !picks.some((p) => p.date === o.date)) picks.push(o); // one per day first
+    for (const o of all) if (picks.length < 3 && !picks.some((p) => p.date === o.date && p.time === o.time)) picks.push(o); // then fill up
+    picks.sort((x, y) => (x.date + AVAIL_TIMES.indexOf(x.time)).localeCompare(y.date + AVAIL_TIMES.indexOf(y.time)));
+    Object.assign(b, { offered: picks, mode: "offers" });
   }
   function updateCard(patch) { state.card = { ...state.card, ...patch }; render(); }
   // Back to a fresh start: no card, role, bookings or decision (doesn't touch the sign-in or anything saved)
@@ -932,7 +938,7 @@
         : '<p class="text-sm italic text-muted-foreground/70">Pick a day on the calendar, then the times you’re free.</p>'}
     </article>`;
     return `<div>
-      ${pageHeading({ eyebrow: "Step 2 · Set your schedule", title: "When are you free to meet?", description: `Pick the days and times you’re free over the next ${AVAIL_WEEKS} weeks, in 1-hour blocks. Your conversation is ${LENGTH.interview}, so you’ll have some time to yourself before whatever’s next. Your candidate will choose one of these times.` })}
+      ${pageHeading({ eyebrow: "Step 2 · Set your schedule", title: "When are you free to meet?", description: `Pick the days and times you’re free over the next ${AVAIL_WEEKS} weeks, in 1-hour blocks. Your candidate will offer you 3 of these times, and you pick the one that suits you.` })}
       <div class="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-10">
         <div class="sticky top-6 flex flex-col gap-4">${summary}</div>
         <form id="schedule-form" class="flex flex-col gap-6 rounded-2xl border bg-card p-8" novalidate>
@@ -1061,14 +1067,14 @@
           </div>
           ${state.intro.note ? `<p class="mt-4 text-sm text-muted-foreground"><span class="font-medium text-foreground">Your note to ${esc(cand)}:</span> “${esc(state.intro.note)}”</p>` : ""}
           <div class="mt-6 flex items-center justify-between border-t pt-6">
-            <p class="text-sm text-muted-foreground">Next, see the time ${esc(cand)} picked from your schedule.</p>
-            ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="brief-read"', content: `See what time ${esc(cand)} booked` + icon("arrow-right", "size-4") })}
+            <p class="text-sm text-muted-foreground">Next, pick one of the 3 times ${esc(cand)} chose from your schedule.</p>
+            ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="brief-read"', content: `See ${esc(cand)}’s times` + icon("arrow-right", "size-4") })}
           </div>
         </section>`)}
       </div></div>`;
   }
 
-  // Step 5: see the time the candidate booked from your schedule (change it if it doesn't work), then hold the call
+  // Step 5: pick one of the 3 times the candidate offered from your schedule (or another time from your schedule), then hold the call
   function interviewScreen() {
     const cfg = INTERVIEW, kind = "interview", b = state.booking[kind], hl = connection(state.card, MATCH).highlight;
     return `<div>
@@ -1084,18 +1090,19 @@
           <p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">${icon("sparkles", "size-3.5 text-brass")}${hl.size} shared traits on your cards</p>
           <p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">${icon("circle-check", "size-3.5 text-primary")}You’ve read ${esc(firstName(MATCH.name))}’s Mindset brief</p>
         </aside>
-        ${state.call.joined ? safe("video call", () => videoCall(cfg)) : !b.confirmed ? safe("booking calendar", () => bookingCalendar(kind, cfg)) : `<section aria-label="Join the call" class="flex aspect-video flex-col items-center justify-center gap-6 rounded-2xl border bg-card p-10 text-center">
+        ${state.call.joined ? safe("video call", () => videoCall(cfg)) : !b.confirmed ? (b.mode === "calendar" ? safe("booking calendar", () => bookingCalendar(kind, cfg)) : safe("offered times", () => offeredTimes(cfg))) : `<section aria-label="Join the call" class="flex aspect-video flex-col items-center justify-center gap-6 rounded-2xl border bg-card p-10 text-center">
           <div class="flex items-center -space-x-4">
             ${avatar(state.card, "size-20 rounded-full border-4 border-card")}${avatar(MATCH, "size-20 rounded-full border-4 border-card")}${avatar(PSYCH, "size-20 rounded-full border-4 border-card")}
           </div>
           <div>
-            <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">${icon("calendar-check", "size-4")}${b.by === "you" ? "You moved it to" : `${esc(firstName(MATCH.name))} booked`} ${esc(prettyDay(b.date))} · ${b.time} CT</p>
-            <p class="mt-2 font-serif text-3xl">${callIsOpen(kind) ? `It’s time. ${esc(firstName(MATCH.name))} and Marcus are ready.` : b.by === "you" ? `We’ve let ${esc(firstName(MATCH.name))} know.` : `${esc(firstName(MATCH.name))} picked a time from your schedule.`}</p>
+            <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">${icon("calendar-check", "size-4")}Booked for ${esc(prettyDay(b.date))} · ${b.time} CT</p>
+            <p class="mt-2 font-serif text-3xl">${callIsOpen(kind) ? `It’s time. ${esc(firstName(MATCH.name))} and Marcus are ready.` : `You’re booked with ${esc(MATCH.name)}.`}</p>
+            <p class="mt-1 text-sm text-muted-foreground">${b.by === "you" ? `You picked another time from your schedule. We’ve let ${esc(firstName(MATCH.name))} know.` : `You picked one of ${esc(firstName(MATCH.name))}’s 3 times. We’ve let them know.`}</p>
             <p class="mt-2 text-sm text-muted-foreground">${callIsOpen(kind) ? "Join whenever you’re ready." : `The call opens at ${b.time} on ${esc(prettyDay(b.date))}. We’ll email a reminder the day before.`}</p>
           </div>
           <div class="flex items-center gap-3">
             ${button({ size: "lg", className: cx("h-12 gap-2 rounded-full px-6 text-base", callIsOpen(kind) && "csg-cta"), attrs: `data-action="join"${callIsOpen(kind) ? "" : ' disabled title="Opens at your booked time"'}`, content: icon(callIsOpen(kind) ? "video" : "lock", "size-4") + "Join video call" })}
-            ${button({ variant: "outline", className: "h-12 gap-2 rounded-full px-5 text-base", attrs: `data-action="cal-reschedule" data-kind="${kind}"`, content: icon("calendar-check", "size-4") + "Doesn’t work? Change date" })}
+            ${button({ variant: "outline", className: "h-12 gap-2 rounded-full px-5 text-base", attrs: `data-action="cal-reschedule" data-kind="${kind}"`, content: icon("calendar-check", "size-4") + "Change time" })}
           </div>
         </section>`}
       </div></div>`;
@@ -1196,7 +1203,6 @@
   /* ---------- Booking calendar (step 5) ---------- */
   // Prototype availability: weekdays from tomorrow for 5 weeks, with a few days and times taken.
   // A real build would read the psychologist's and hiring manager's calendars.
-  const LENGTH = { interview: "45 minutes" };
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const fromYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
   const prettyDay = (s) => fromYmd(s).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -1228,6 +1234,24 @@
     try { return Date.now() >= bookedStart(kind).getTime(); } catch (e) { return false; }
   };
 
+  let offerPick = null; // the offered time you had selected before trying "Pick another time"
+  // The 3 times the candidate offered: pick one, or another time from your schedule if none work
+  function offeredTimes(cfg) {
+    const b = state.booking.interview, cand = firstName(cfg.remote.name);
+    const opt = (o) => { const on = b.date === o.date && b.time === o.time;
+      return `<button type="button" data-action="offer-pick" data-date="${o.date}" data-time="${o.time}" aria-pressed="${on}" class="${cx("k-choice", on && "is-selected")}">${iconTile("calendar-check", "size-12")}<span><span class="block font-serif text-2xl leading-tight">${esc(prettyDay(o.date))}</span><span class="mt-1 block text-sm text-muted-foreground">${o.time} CT</span></span></button>`; };
+    const chosen = b.offered.some((o) => o.date === b.date && o.time === b.time);
+    return `<section aria-label="Pick a time" class="${cx("rounded-2xl border bg-card p-8", anim("animate-in fade-in duration-500"))}">
+      <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("calendar-check", "size-4")}Pick a time</p>
+      <h2 class="font-serif text-3xl leading-tight">${esc(cand)} picked 3 times from your schedule.</h2>
+      <p class="mt-2 text-base text-muted-foreground">Choose the one that suits you best, and we’ll let ${esc(cand)} know.</p>
+      <div class="mt-6 flex flex-col gap-3">${b.offered.map(opt).join("")}</div>
+      <div class="mt-6 flex items-center justify-between border-t pt-6">
+        <p class="text-sm text-muted-foreground">None of these work? <button type="button" data-action="offer-other" class="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">Pick another time from your schedule</button></p>
+        ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: `data-action="cal-confirm" data-kind="interview"${chosen ? "" : " disabled"}`, content: icon("check", "size-4") + (chosen ? `Confirm ${esc(shortDay(b.date))} at ${b.time}` : "Pick a time") })}
+      </div>
+    </section>`;
+  }
   function bookingCalendar(kind, cfg) {
     const b = state.booking[kind], { start } = bookingWindow(kind);
     const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
@@ -1246,11 +1270,11 @@
     }
     const times = b.date ? slotsFor(kind, b.date) : [];
     const who = cfg.remote.name;
-    const was = b.was, cand = firstName(who);
+    const cand = firstName(who);
     return `<section aria-label="Change your interview time" class="${cx("rounded-2xl border bg-card p-8", anim("animate-in fade-in duration-500"))}">
-      <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("calendar-check", "size-4")}Change the date</p>
-      <h2 class="font-serif text-3xl leading-tight">Pick a new time</h2>
-      <p class="mt-2 text-base text-muted-foreground">${was ? `${esc(cand)} booked ${esc(prettyDay(was.date))} at ${was.time}. ` : ""}Choose another time from your schedule and we’ll let ${esc(cand)} know. ${LENGTH[kind]}, by video in Katalyzr. Need a time that isn’t here? <button type="button" data-action="goto" data-step="schedule" class="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">Update your schedule</button></p>
+      <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("calendar-check", "size-4")}Another time</p>
+      <h2 class="font-serif text-3xl leading-tight">Pick another time</h2>
+      <p class="mt-2 text-base text-muted-foreground">Choose any time from your schedule and we’ll let ${esc(cand)} know. Need a time that isn’t here? <button type="button" data-action="goto" data-step="schedule" class="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">Update your schedule</button></p>
       <div class="k-cal mt-6">
         <div>
           <div class="k-cal-head">
@@ -1264,15 +1288,15 @@
         <div class="k-cal-times">
           ${b.date
             ? `<p class="mb-3 text-sm font-medium">${esc(prettyDay(b.date))}</p>
-               <div class="flex flex-col gap-2">${times.map((t) => `<button type="button" class="${cx("k-cal-time", b.time === t && "is-selected")}" data-action="cal-time" data-kind="${kind}" data-time="${t}" aria-pressed="${b.time === t}">${t}${was && was.date === b.date && was.time === t ? ` <span class="font-normal opacity-70">· current</span>` : ""}</button>`).join("")}</div>`
+               <div class="flex flex-col gap-2">${times.map((t) => `<button type="button" class="${cx("k-cal-time", b.time === t && "is-selected")}" data-action="cal-time" data-kind="${kind}" data-time="${t}" aria-pressed="${b.time === t}">${t}</button>`).join("")}</div>`
             : `<div class="k-cal-empty">${icon("calendar-check", "size-6")}<p>Choose a day to see your open times.</p></div>`}
         </div>
       </div>
       <div class="mt-6 flex items-center justify-between border-t pt-6">
         <p class="flex items-center gap-2 text-xs text-muted-foreground">${icon("clock", "size-3.5")}Times shown in Central Time (CT)</p>
         <div class="flex items-center gap-3">
-          ${was ? button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: `data-action="cal-keep" data-kind="${kind}"`, content: `Keep ${esc(shortDay(was.date))} at ${was.time}` }) : ""}
-          ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: `data-action="cal-confirm" data-kind="${kind}"${b.date && b.time ? "" : " disabled"}`, content: icon("check", "size-4") + (b.date && b.time ? `Move to ${esc(shortDay(b.date))} at ${b.time}` : "Pick a day and time") })}
+          ${button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: 'data-action="offer-back"', content: `Back to ${esc(cand)}’s times` })}
+          ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: `data-action="cal-confirm" data-kind="${kind}"${b.date && b.time ? "" : " disabled"}`, content: icon("check", "size-4") + (b.date && b.time ? `Confirm ${esc(shortDay(b.date))} at ${b.time}` : "Pick a day and time") })}
         </div>
       </div>
     </section>`;
@@ -1461,13 +1485,15 @@
       case "cal-confirm": {
         const b = state.booking[el.dataset.kind];
         if (!b.date || !b.time) return;
-        const same = b.was && b.was.date === b.date && b.was.time === b.time;
-        Object.assign(b, { confirmed: true, by: same ? b.by : "you", was: null });
+        const offer = b.offered.some((o) => o.date === b.date && o.time === b.time);
+        Object.assign(b, { confirmed: true, by: offer ? "offer" : "you", mode: "offers" });
         render(true); window.scrollTo({ top: 0, behavior: "smooth" }); return;
       }
-      // "Doesn't work? Change date": remember the booked time so "Keep" can put it back
-      case "cal-reschedule": { const b = state.booking[el.dataset.kind]; b.was = { date: b.date, time: b.time, by: b.by }; b.confirmed = false; b.skipped = false; b.time = null; return render(); }
-      case "cal-keep": { const b = state.booking[el.dataset.kind]; if (b.was) Object.assign(b, { date: b.was.date, time: b.was.time, by: b.was.by || "candidate", confirmed: true, was: null }); return render(); }
+      // "Change time": back to the candidate's 3 times (your current choice stays selected)
+      case "cal-reschedule": { const b = state.booking[el.dataset.kind]; Object.assign(b, { confirmed: false, skipped: false, mode: "offers" }); return render(); }
+      case "offer-pick": { const b = state.booking.interview; b.date = el.dataset.date; b.time = el.dataset.time; return render(); }
+      case "offer-other": { const b = state.booking.interview; offerPick = b.time ? { date: b.date, time: b.time } : null; Object.assign(b, { mode: "calendar", time: null }); return render(); }
+      case "offer-back": { const b = state.booking.interview; b.mode = "offers"; if (offerPick) Object.assign(b, offerPick); else if (!b.offered.some((o) => o.date === b.date && o.time === b.time)) b.time = null; offerPick = null; return render(); }
       case "end-call": return goTo("decision");
       case "toggle-mic": c.mic = !c.mic; return render();
       case "toggle-cam": c.cam = !c.cam; return render();

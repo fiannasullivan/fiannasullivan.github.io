@@ -157,3 +157,9 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .k-cal-key.has-times { border-color: var(--csg-coral); }
 .k-cal-times.is-schedule { max-height: none; overflow: visible; }
 .k-cal-times.is-schedule .k-cal-time { display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.5rem 0.75rem; }
+/* Big choice cards: the candidate's 3 offered times, and yes / no on the decision page */
+.k-choice { display: flex; align-items: center; gap: 1rem; width: 100%; padding: 1rem 1.25rem; border-radius: 1rem; border: 1.5px solid var(--border); background: var(--card); text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s, box-shadow 0.15s; }
+.k-choice:hover { border-color: var(--csg-coral); }
+.k-choice.is-selected { border-color: var(--csg-coral); background: var(--csg-pink-wash, #fdeef0); box-shadow: 0 0 0 3px rgba(244, 104, 123, 0.18); }
+.k-choice:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.k-choice > span:last-child { display: flex; flex-direction: column; gap: 0.15rem; }

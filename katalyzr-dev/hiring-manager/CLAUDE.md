@@ -9,7 +9,7 @@ Flow (from the "Hiring manager flow" board in the Katalyzr User Flow design, upd
 - 2 Set your schedule — calendar for the next 4 weeks (weekdays); pick a day, then every 1-hour block they're free (8:00 AM–6:00 PM CT). At least 3 times. Saved as `state.availability.times` (`{ "YYYY-MM-DD": ["9:00 AM", ...] }`); the candidate will pick their interview time from these.
 - 3 Flip to see your match — one candidate chosen by hand; "How we found Jordan" trust panel; Request an introduction (optional note; prototype: Jordan accepts at once) or Pass (reason: skills, culture, timing).
 - 4 Read the Mindset brief — Jordan's progress + the brief Jordan approved, written by Dr. Marcus Hale.
-- 5 Interview — shows the time Jordan booked from the schedule (`candidateBooks()` picks the first open time until there's a backend); "Doesn't work? Change date" moves it to another time on the schedule, or "Keep" puts it back. Join locked until the booked time (dev logins: open right away); video call.
+- 5 Interview — pick one of the 3 times Jordan offered from your schedule (`candidateOffers()` stands in for Jordan until there's a backend), or "Pick another time from your schedule"; "Change time" goes back to the 3 times. Join locked until the booked time (dev logins: open right away); video call. No call length is shown: the hiring manager decides.
 - 6 Your decision — yes / no; a no needs a reason.
 - 7 Introduction complete.
 
