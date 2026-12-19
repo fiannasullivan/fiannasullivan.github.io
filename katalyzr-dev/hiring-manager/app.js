@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  // Progress is kept in sessionStorage (survives a refresh). Applicant progress lives in localStorage and is left alone here.
+  // Progress is saved in this browser for each login (like the applicant side), so signing out and back in picks up where you left off.
 
   /* ---------- Data ---------- */
   const STEPS = ["welcome", "build", "role", "match", "brief", "interview", "decision", "complete"];
@@ -170,8 +170,15 @@
   const clearTimers = () => { timers.forEach((t) => clearInterval(t)); timers = []; };
 
   /* ---------- Saving progress (so a refresh doesn't send you back to the start) ---------- */
-  // Prototype: progress is kept in this browser's sessionStorage. A real build would save it to the account.
-  const SAVE_KEY = "katalyzr-manager-v1";
+  // Saved in this browser's localStorage, separately for each login (ACC.key adds the username). A real build
+  // would save it to the account on a server. Who is signed in lives in sessionStorage: it survives a refresh,
+  // but closing the tab signs out, the same as the applicant side.
+  const SAVE_KEY = "katalyzr-manager-v2";
+  const SESSION_KEY = "katalyzr-manager-session-v1";
+  const STORE = (window.KatalyzrAccounts && window.KatalyzrAccounts.STORE) || localStorage;
+  const progressKey = (username) => window.KatalyzrAccounts.key(SAVE_KEY, username);
+  function readSession() { try { const s = JSON.parse(sessionStorage.getItem(SESSION_KEY)); return s && typeof s.username === "string" ? s.username : ""; } catch (e) { return ""; } }
+  function writeSession(username) { try { if (username) sessionStorage.setItem(SESSION_KEY, JSON.stringify({ username })); else sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* storage unavailable */ } }
   const str = (v) => (typeof v === "string" ? v : v == null ? "" : String(v));
   const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()) : []);
   // Turns anything (old saves, half-filled cards, bad data) into a card the screens can safely draw
@@ -194,22 +201,24 @@
     try { writeProgress(); } catch (e) { console.warn("Katalyzr: couldn't save progress", e); }
   }
   function writeProgress() {
+    if (!state.account.signedIn || !state.account.username) return; // nothing to save before sign-in
+    const key = progressKey(state.account.username);
     const data = {
       step: state.step, card: state.card, role: state.role, flipped: state.flipped, draft: state.draft,
       booking: state.booking, optedOut: state.optedOut, optOutReason: state.optOutReason,
       intro: state.intro, passed: state.passed, briefRead: state.briefRead, decision: state.decision,
-      account: { signedIn: state.account.signedIn, username: state.account.username }, // never the password
     };
-    try { sessionStorage.setItem(SAVE_KEY, JSON.stringify(data)); }
+    try { STORE.setItem(key, JSON.stringify(data)); }
     catch (e) {
       // Storage full (usually a big uploaded photo): save everything except the photo
-      try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ ...data, card: { ...data.card, photo: null } })); } catch (e2) { /* storage unavailable */ }
+      try { STORE.setItem(key, JSON.stringify({ ...data, card: { ...data.card, photo: null } })); } catch (e2) { /* storage unavailable */ }
     }
   }
-  function loadProgress() {
+  // Loads this login's saved progress. Returns true if there was any.
+  function loadProgress(username) {
     let d;
-    try { d = JSON.parse(sessionStorage.getItem(SAVE_KEY)); } catch (e) { d = null; }
-    if (!d || typeof d !== "object") return;
+    try { d = JSON.parse(STORE.getItem(progressKey(username))); } catch (e) { d = null; }
+    if (!d || typeof d !== "object") return false;
     try {
       if (STEPS.includes(d.step)) state.step = d.step;
       state.card = cleanCard(d.card);
@@ -227,12 +236,13 @@
       if (d.passed && typeof d.passed === "object") state.passed = { done: d.passed.done === true, reason: PASS_REASONS.includes(d.passed.reason) ? d.passed.reason : "", note: str(d.passed.note) };
       state.briefRead = d.briefRead === true;
       if (d.decision && typeof d.decision === "object") state.decision = { choice: ["yes", "no"].includes(d.decision.choice) ? d.decision.choice : null, reason: PASS_REASONS.includes(d.decision.reason) ? d.decision.reason : "", note: str(d.decision.note), sent: d.decision.sent === true };
-      if (d.account && typeof d.account === "object") { state.account.signedIn = d.account.signedIn === true; state.account.username = str(d.account.username); }
     } catch (e) {
       console.warn("Katalyzr: couldn't restore saved progress, starting fresh.", e);
+      return false;
     }
+    return true;
   }
-  function clearProgress() { try { sessionStorage.removeItem(SAVE_KEY); } catch (e) { /* storage unavailable */ } }
+  function clearProgress(username) { try { if (username) STORE.removeItem(progressKey(username)); } catch (e) { /* storage unavailable */ } }
 
   function goTo(step) {
     const idx = STEPS.indexOf(step);
@@ -272,20 +282,22 @@
   }
   function updateCard(patch) { state.card = { ...state.card, ...patch }; render(); }
   function updateRole(patch) { state.role = { ...state.role, ...patch }; render(); }
-  // Back to a fresh start: no card, role, bookings or decision
+  // Back to a fresh start: no card, role, bookings or decision (doesn't touch the sign-in or anything saved)
   function resetJourney() {
-    clearProgress();
     Object.assign(state, {
-      account: freshAccount(), card: { ...EMPTY_CARD }, role: { ...EMPTY_ROLE }, flipped: false, draft: { imported: false },
+      card: { ...EMPTY_CARD }, role: { ...EMPTY_ROLE }, flipped: false, draft: { imported: false },
       optedOut: false, optOutReason: "", intro: { requested: false, note: "" }, passed: { done: false, reason: "", note: "" },
       briefRead: false, booking: freshBookings(), decision: { choice: null, reason: "", note: "", sent: false },
     });
   }
-  function restart() { resetJourney(); goTo("welcome"); }
-  // Sign out: back to the sign-in page. Progress on this side is kept per browser tab, not per login,
-  // so it's cleared here; otherwise the next person to sign in would pick up where this one left off.
+  // "Restart prototype" / "Start over": the same person starts again, still signed in
+  function restart() { clearProgress(state.account.username); resetJourney(); goTo("welcome"); }
+  // Sign out: save this person's progress, then back to the sign-in page. Signing in again picks up where they left off.
   function signOut() {
+    saveProgress();
+    writeSession("");
     resetJourney();
+    state.account = freshAccount();
     state.step = "welcome"; state.modal = null;
     clearTimers();
     render(true);
@@ -588,8 +600,7 @@
       const h = JSON.parse(sessionStorage.getItem(HANDOFF_KEY));
       sessionStorage.removeItem(HANDOFF_KEY);
       if (h && h.role === THIS_ROLE && Date.now() - h.at < 120000) {
-        state.account = { ...freshAccount(), signedIn: true, username: str(h.username) };
-        state.step = "welcome";
+        startSession(str(h.username));
         return true;
       }
     } catch (e) { /* storage unavailable */ }
@@ -660,9 +671,17 @@
       return;
     }
     // The password is checked, then cleared right away. Only the username is kept.
-    acc.username = account.username; acc.password = ""; acc.confirm = ""; acc.show = false; acc.errors = {};
-    acc.signedIn = true;
-    goTo("welcome");
+    acc.password = "";
+    startSession(account.username);
+    if (state.step === "welcome") goTo("welcome"); else { render(true); window.scrollTo({ top: 0 }); }
+  }
+  // After a good sign-in: open this person's invitation where they left off (or at the start)
+  function startSession(username) {
+    resetJourney();
+    state.account = { ...freshAccount(), signedIn: true, username };
+    writeSession(username);
+    state.step = "welcome";
+    loadProgress(username);
   }
 
   const INPUT = "w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-primary/15";
@@ -1457,14 +1476,13 @@
   // Start-up: ?restart=1 starts fresh; otherwise pick up where you left off.
   try {
     const params = new URLSearchParams(location.search);
+    const who = readSession(), acct = who && window.KatalyzrAccounts.find(who);
+    if (acct && acct.role === "manager") startSession(acct.username); // still signed in from earlier in this tab
     if (params.get("restart") === "1") {
-      clearProgress();
+      if (state.account.signedIn) { clearProgress(state.account.username); resetJourney(); state.step = "welcome"; }
       params.delete("restart");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
-    } else {
-      loadProgress();
-      if (takeHandoff()) { /* arrived signed in from the applicant prototype's sign-in page */ }
-    }
+    } else if (takeHandoff()) { /* arrived signed in from the applicant side's sign-in page */ }
   } catch (e) { /* bad URL or storage unavailable: start fresh */ }
   window.addEventListener("pagehide", saveProgress);
 
