@@ -59,6 +59,7 @@
   const PSYCH = { name: "Dr. Marcus Hale", title: "Talent Psychologist, CSG", credentials: "PhD, organizational psychology", photo: "images/psychologist.jpg" };
   const KARRIE = { name: "Karrie Sullivan", title: "CEO, Culminate Strategy Group", photo: "images/karrie-sullivan.jpg" };
   const PODCAST = "Uncommon Operator";
+  const HOME_URL = "../hiring-manager-home/?stage=introduced"; // the hiring manager homepage, shown as "introduced"
 
   // Step 2: the times the hiring manager is free to meet, in 1-hour blocks (8:00 AM to 6:00 PM, Central).
   // Hour-long blocks leave room between calls. The candidate offers 3 of these times; the hiring manager picks one.
@@ -1160,6 +1161,7 @@
           ? `Culminate will share next steps with you and ${esc(cand)}. Whatever happens next is between the two of you — Marcus is around if you’d like a sounding board.`
           : `Culminate will let ${esc(cand)} know, kindly and in person, and use what you shared${d.reason ? ` (${esc(d.reason.toLowerCase())})` : ""} to choose your next introduction.`}</p>
         ${goBetween(false, "mt-6")}
+        <a href="${HOME_URL}" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta mt-8 h-12 gap-2 rounded-full px-6 text-base"))}">${icon("house", "size-4")}Take me home${icon("arrow-right", "size-4")}</a>
       </div>
       ${threeColumns(
         profileCard(state.card, { label: "You", highlight: c.highlight }),
