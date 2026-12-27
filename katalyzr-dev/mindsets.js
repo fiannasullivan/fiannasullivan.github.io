@@ -66,7 +66,7 @@
     box.setAttribute("aria-labelledby", "k-mind-title");
     box.innerHTML = `<form method="dialog">
       <h2 id="k-mind-title" class="font-serif">Request a mindset change</h2>
-      <p>Tell us what’s different. Culminate will follow up before anything on your card changes.</p>
+      <p>Tell us what’s different. Culminate will follow up before anything on your card changes. That may be an interview with an AI, but a person at Culminate always makes the final decision.</p>
       <label for="k-mind-message">What’s changed?</label>
       <textarea id="k-mind-message" rows="4" maxlength="500" required autofocus></textarea>
       <div class="k-mind-actions"><button type="button" class="k-mind-btn is-plain">Cancel</button><button type="submit" class="k-mind-btn">Send request</button></div>
