@@ -1,0 +1,22 @@
+/* Primary and secondary mindset on the cards, and "Request a mindset change" (mindsets.js). Shared by all four pages. */
+.k-mind { position: relative; border-radius: 0.9rem; background: var(--csg-lavender); padding: 0.9rem 1rem; }
+.k-mind-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0; }
+.k-mind-pair dt { font-size: 0.8125rem; color: var(--csg-gray); }
+.k-mind-pair dd { margin: 0.1rem 0 0; font-family: Montserrat, Arial, sans-serif; font-size: 1.125rem; font-weight: 600; color: var(--csg-navy); }
+.k-mind-tag { display: table; margin-bottom: 0.5rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: #fff; color: var(--csg-gray); font-size: 0.8125rem; }
+.k-mind-panel { padding: 1.25rem; }
+.k-mind-note { display: flex; gap: 0.5rem; margin: 1rem 0; font-size: 0.9375rem; line-height: 1.5; color: var(--csg-gray); }
+.k-mind-note svg { flex-shrink: 0; width: 1rem; height: 1rem; margin-top: 0.2rem; }
+.k-mind-waiting { font-size: 0.9375rem; font-weight: 600; color: var(--csg-navy); }
+.k-mind-btn { min-height: 2.5rem; padding: 0.5rem 1.1rem; border: 1.5px solid var(--csg-indigo); border-radius: 999px; background: var(--csg-indigo); color: #fff; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.k-mind-btn:hover { background: #4d4a7e; }
+.k-mind-panel .k-mind-btn, .k-mind-btn.is-plain { background: #fff; color: var(--csg-indigo); }
+.k-mind-panel .k-mind-btn:hover, .k-mind-btn.is-plain:hover { background: var(--csg-lavender); }
+.k-mind-btn:focus-visible, .k-mind-dialog textarea:focus-visible { outline: 3px solid var(--csg-indigo); outline-offset: 2px; }
+.k-mind-dialog { width: min(520px, calc(100vw - 48px)); margin: auto; padding: 2.25rem; border: 0; border-radius: 1.25rem; background: var(--card); color: var(--foreground); box-shadow: 0 24px 64px -16px rgba(34, 31, 59, 0.45); }
+.k-mind-dialog::backdrop { background: rgba(34, 31, 59, 0.55); }
+.k-mind-dialog h2 { font-size: 1.5rem; line-height: 1.25; }
+.k-mind-dialog p { margin: 0.75rem 0 1.25rem; line-height: 1.5; color: var(--csg-gray); }
+.k-mind-dialog label { display: block; margin-bottom: 0.4rem; font-weight: 600; }
+.k-mind-dialog textarea { width: 100%; padding: 0.6rem 0.75rem; border: 1px solid #8b8a9c; border-radius: 0.6rem; background: #fff; font: inherit; resize: vertical; }
+.k-mind-actions { display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem; }

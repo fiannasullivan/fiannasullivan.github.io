@@ -25,8 +25,9 @@
   const PROGRESS = ["Invited", "Card complete", "Schedule set", "Matched", "Brief read", "Interview", "Decision"];
   const PROGRESS_STEPS = ["welcome", "build", "schedule", "match", "brief", "interview", "decision"];
 
+  const MINDSETS = window.KatalyzrMindsets; // primary and secondary mindset (../mindsets.js)
   // The hiring manager's own card (sample = Elena, who was on Uncommon Operator)
-  const EMPTY_CARD = { photo: null, name: "", role: "", company: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], mindset: "" };
+  const EMPTY_CARD = { photo: null, name: "", role: "", company: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], mindset: "", industry: "" };
   const SAMPLE_CARD = {
     photo: "images/hiring-manager.jpg",
     name: "Elena Vasquez",
@@ -39,9 +40,10 @@
     workingStyle: ["Async-first", "Written decisions", "High autonomy"],
     personality: ["Direct", "Warm", "Calm under pressure"],
     mindset: "Build calm companies in chaotic markets.",
+    industry: "Robotics",
   };
   // What Culminate drafts from the hiring manager's Uncommon Operator episode (they choose the rest)
-  const EPISODE_DRAFT = ["photo", "name", "role", "company", "experienceYears", "experience", "values", "workingStyle"];
+  const EPISODE_DRAFT = ["photo", "name", "role", "company", "industry", "experienceYears", "experience", "values", "workingStyle"];
   // The candidate CSG chose by hand (the applicant from the Applicant Prototype)
   const MATCH = {
     photo: "images/applicant-sample.jpg",
@@ -55,6 +57,7 @@
     workingStyle: ["Async-first", "Written decisions", "Deep work blocks"],
     personality: ["Direct", "Calm under pressure", "Curious"],
     mindset: "Leave every system better than you found it.",
+    industry: "Health care", mindsetKey: "jordan",
   };
   const PSYCH = { name: "Dr. Marcus Hale", title: "Talent Psychologist, CSG", credentials: "PhD, organizational psychology", photo: "images/psychologist.jpg" };
   const KARRIE = { name: "Karrie Sullivan", title: "CEO, Culminate Strategy Group", photo: "images/karrie-sullivan.jpg" };
@@ -180,7 +183,7 @@
       experienceYears: str(a.experienceYears), experience: str(a.experience),
       skills: strList(a.skills), customPersonalSkills: strList(a.customPersonalSkills),
       values: strList(a.values), workingStyle: strList(a.workingStyle), personality: strList(a.personality),
-      mindset: str(a.mindset),
+      mindset: str(a.mindset), industry: str(a.industry),
     };
   }
   // Keeps only real dates (YYYY-MM-DD) and times from AVAIL_TIMES, in order
@@ -295,7 +298,7 @@
     });
   }
   // "Restart prototype" / "Start over": the same person starts again, still signed in
-  function restart() { clearProgress(state.account.username); resetJourney(); goTo("welcome"); }
+  function restart() { clearProgress(state.account.username); MINDSETS.clearRequest(state.account.username); resetJourney(); goTo("welcome"); }
   // Sign out: save this person's progress, then back to the sign-in page. Signing in again picks up where they left off.
   function signOut() {
     saveProgress();
@@ -468,10 +471,12 @@
         <header>
           <h3 class="${cx("font-serif text-3xl leading-tight", !p.name && "text-muted-foreground/60")}">${esc(p.name || "Your name")}</h3>
           <p class="${cx("text-sm text-muted-foreground", !sub && "italic opacity-60")}">${esc(sub || "Current role")}</p>
+          ${p.industry || editing ? `<p class="${cx("text-sm text-muted-foreground", !p.industry && "italic opacity-60")}">${esc(p.industry || "Industry")}</p>` : ""}
           ${showExp ? `<p class="${cx("mt-2 text-sm leading-relaxed text-pretty", !p.experience && "text-muted-foreground/60 italic")}">${
             p.experienceYears ? `<span class="font-medium text-foreground not-italic">${esc(p.experienceYears)} yrs · </span>` : ""
           }${esc(p.experience || "Your experience in a sentence")}</p>` : ""}
         </header>
+        ${MINDSETS.onCard(p, state.account.username)}
         ${traitList("Key skills", p.skills, highlight, editing)}
         ${traitList("Values", p.values, highlight, editing)}
         ${traitList("Working style", p.workingStyle, highlight, editing)}
@@ -869,7 +874,10 @@
               ${field("Full name", "f-name", `<input id="f-name" data-field="name" class="${cx(INPUT, err(!a.name.trim()) && INVALID)}" value="${esc(a.name)}" autocomplete="name">`)}
               ${field("Your title", "f-role", `<input id="f-role" data-field="role" class="${cx(INPUT, err(!a.role.trim()) && INVALID)}" value="${esc(a.role)}" autocomplete="organization-title">`)}
             </div>
-            ${field("Company", "f-company", `<input id="f-company" data-field="company" class="${INPUT}" value="${esc(a.company)}" autocomplete="organization">`)}`, "user-round")}
+            <div class="grid grid-cols-2 gap-4">
+              ${field("Company", "f-company", `<input id="f-company" data-field="company" class="${INPUT}" value="${esc(a.company)}" autocomplete="organization">`)}
+              ${field("Industry", "f-industry", `<input id="f-industry" data-field="industry" maxlength="100" class="${INPUT}" value="${esc(a.industry)}">`)}
+            </div>`, "user-round")}
           ${section("Experience", `
             <div class="grid grid-cols-[120px_minmax(0,1fr)] gap-4">
               ${field("Years", "f-years", `<input id="f-years" data-field="experienceYears" type="number" min="0" max="60" inputmode="numeric" class="${cx(INPUT, err(!a.experienceYears.trim()) && INVALID)}" value="${esc(a.experienceYears)}">`)}
@@ -877,6 +885,7 @@
             </div>
             ${picker("tech")}${picker("personal")}`, "briefcase-business")}
           ${section("How you lead and work", picker("values") + picker("workingStyle") + picker("personality"), "compass")}
+          ${section("How you think", MINDSETS.panel(state.account.username), "brain")}
           ${section("Mindset", field("The belief that drives how you lead", "f-mindset", `<textarea id="f-mindset" data-field="mindset" rows="2" maxlength="100" class="${cx(INPUT, "resize-none font-serif text-lg italic", err(!a.mindset.trim()) && INVALID)}">${esc(a.mindset)}</textarea>`), "lightbulb")}
           <div class="flex items-center justify-between border-t pt-6">
             <p class="text-sm text-muted-foreground">${ready ? "Your card is ready." : "Complete every section to continue."}</p>
@@ -1432,6 +1441,7 @@
     switch (action) {
       case "goto": return goTo(el.dataset.step);
       case "restart": return restart();
+      case "mindset-request": return MINDSETS.openRequest(state.account.username, render);
       case "sign-out": return signOut();
       case "retry": return render();
       case "acc-show": state.account.show = !state.account.show; return render();

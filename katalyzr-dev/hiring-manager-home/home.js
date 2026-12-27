@@ -17,6 +17,8 @@
   const ACCOUNT = ACC && sessionUser ? ACC.find(sessionUser) : null;
   if (!ACCOUNT || ACCOUNT.role !== "manager") { location.replace("../hiring-manager/"); return; } // not signed in as a hiring manager
 
+  const MINDSETS = window.KatalyzrMindsets; // primary and secondary mindset (../mindsets.js)
+
   /* ---------- Data ---------- */
   // You: Elena's sample card, used when you haven't built your card yet on the hiring manager side
   const APPLICANT = {
@@ -31,6 +33,7 @@
     workingStyle: ["Async-first", "Written decisions", "High autonomy"],
     personality: ["Direct", "Warm", "Calm under pressure"],
     mindset: "Build calm companies in chaotic markets.",
+    industry: "Robotics",
   };
   // Your match: the candidate, Jordan (named HIRING_MANAGER because this file is a copy of the applicant homepage)
   const HIRING_MANAGER = {
@@ -45,6 +48,7 @@
     workingStyle: ["Async-first", "Written decisions", "Deep work blocks"],
     personality: ["Direct", "Calm under pressure", "Curious"],
     mindset: "Leave every system better than you found it.",
+    industry: "Health care", mindsetKey: "jordan",
   };
   const PSYCH = { name: "Dr. Marcus Hale", photo: "images/psychologist.jpg" };
   const PODCAST = "Uncommon Operator";
@@ -72,7 +76,7 @@
     {
       id: "daniel", status: "ended", when: "Aug 2026",
       outcome: "You met Daniel and decided not to move forward. Culminate used your reason to choose your next candidate.",
-      person: { photo: null, name: "Daniel Okafor", role: "VP of Operations", company: "Northwind Logistics", experienceYears: "14", experience: "Rebuilt Northwind’s fulfillment network across 12 warehouses.", skills: ["Operations", "Data analysis", "Negotiation"], values: ["Ownership", "Speed", "Candor"], workingStyle: ["Highly collaborative", "In-person energy"], personality: ["Direct", "Restless", "Warm"], mindset: "Move fast, then make it repeatable." },
+      person: { photo: null, name: "Daniel Okafor", role: "VP of Operations", company: "Northwind Logistics", experienceYears: "14", experience: "Rebuilt Northwind’s fulfillment network across 12 warehouses.", skills: ["Operations", "Data analysis", "Negotiation"], values: ["Ownership", "Speed", "Candor"], workingStyle: ["Highly collaborative", "In-person energy"], personality: ["Direct", "Restless", "Warm"], mindset: "Move fast, then make it repeatable.", industry: "Logistics", mindsetKey: "daniel" },
       steps: [
         { title: "Matched with Daniel Okafor", note: "Aug 4", done: true },
         { title: "Read Daniel’s Mindset brief", note: "Aug 11", done: true },
@@ -83,7 +87,7 @@
     {
       id: "sofia", status: "ended", when: "Jun 2026",
       outcome: "Sofia chose not to continue after her conversation with Marcus, so you didn’t meet.",
-      person: { photo: null, name: "Sofia Lindqvist", role: "Head of People Operations", company: "Brightline Health", experienceYears: "12", experience: "Built Brightline’s people team from 5 to 90 during its Series B.", skills: ["Team building", "Systems thinking"], values: ["Generosity", "Curiosity", "Humility"], workingStyle: ["Highly collaborative", "Written decisions"], personality: ["Warm", "Reflective", "Playful"], mindset: "People do their best work when they feel seen." },
+      person: { photo: null, name: "Sofia Lindqvist", role: "Head of People Operations", company: "Brightline Health", experienceYears: "12", experience: "Built Brightline’s people team from 5 to 90 during its Series B.", skills: ["Team building", "Systems thinking"], values: ["Generosity", "Curiosity", "Humility"], workingStyle: ["Highly collaborative", "Written decisions"], personality: ["Warm", "Reflective", "Playful"], mindset: "People do their best work when they feel seen.", industry: "Health care", mindsetKey: "sofia" },
       steps: [
         { title: "Matched with Sofia Lindqvist", note: "Jun 2", done: true },
         { title: "Sofia’s conversation with Dr. Marcus Hale", note: "Jun 9", done: true },
@@ -126,7 +130,7 @@
       experienceYears: str(c.experienceYears), experience: str(c.experience),
       skills: strList(c.skills), customPersonalSkills: strList(c.customPersonalSkills),
       values: strList(c.values), workingStyle: strList(c.workingStyle), personality: strList(c.personality),
-      mindset: str(c.mindset), linkedinUrl: str(c.linkedinUrl),
+      mindset: str(c.mindset), industry: str(c.industry), linkedinUrl: str(c.linkedinUrl),
     };
   }
   function readJSON(key) { try { return JSON.parse((ACC ? ACC.STORE : sessionStorage).getItem(key)); } catch (e) { return null; } }
@@ -233,6 +237,7 @@
     puzzle: '<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>',
     compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
     smile: '<path d="M15 10V9"/><path d="M16.472 15a6 6 0 0 1-8.943 0"/><path d="M9 10V9"/><circle cx="12" cy="12" r="10"/>',
+    brain: '<path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294"/><path d="M17.996 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.465"/><path d="M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.465"/><path d="M6.004 5.125a4 4 0 0 0-2.526 5.77"/>',
     lightbulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
   };
   const icon = (name, cls = "") =>
@@ -297,8 +302,9 @@
       <div class="relative aspect-[4/3] w-full bg-muted">${p.photo ? `<img src="${esc(p.photo)}" alt="Portrait of ${esc(p.name)}" class="size-full object-cover" data-fallback="Photo unavailable">` : `<div class="flex size-full items-center justify-center text-xs text-muted-foreground">No photo</div>`}
         <span class="absolute left-3 top-3 rounded-full bg-card/90 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-foreground backdrop-blur">${esc(label)}</span></div>
       <div class="flex flex-col gap-4 p-5">
-        <header><h3 class="font-serif text-3xl leading-tight">${esc(p.name || "Your name")}</h3><p class="text-sm text-muted-foreground">${esc(sub || "Current role")}</p>
+        <header><h3 class="font-serif text-3xl leading-tight">${esc(p.name || "Your name")}</h3><p class="text-sm text-muted-foreground">${esc(sub || "Current role")}</p>${p.industry ? `<p class="text-sm text-muted-foreground">${esc(p.industry)}</p>` : ""}
           <p class="mt-2 text-sm leading-relaxed text-pretty">${p.experienceYears ? `<span class="font-medium text-foreground">${esc(p.experienceYears)} yrs · </span>` : ""}${esc(p.experience || "Your experience in a sentence")}</p></header>
+        ${MINDSETS.onCard(p, ACCOUNT.username)}
         ${list("Key skills", "puzzle", p.skills)}${list("Values", "heart", p.values)}${list("Working style", "compass", p.workingStyle)}${list("Personality", "smile", p.personality)}
         <div><p class="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("lightbulb", "size-3.5 text-brass")}Mindset</p>
           <blockquote class="border-l-2 border-brass pl-3 font-serif text-lg italic leading-snug text-pretty">${p.mindset ? `“${esc(p.mindset)}”` : "The belief that drives how you work"}</blockquote></div>
@@ -439,6 +445,7 @@
           <div class="k-panel"><p class="k-panel-title">${icon("profile-card")}Keep it current</p>
             <p class="text-base leading-relaxed">Team changed, or found a better way to describe how you lead? Update your card any time.</p>
             <button type="button" class="k-btn k-btn-coral mt-4" data-action="edit-start">${icon("pencil")}Edit your card</button></div>
+          <div class="k-panel"><p class="k-panel-title">${icon("brain")}How you think</p>${MINDSETS.panel(ACCOUNT.username)}</div>
           <div class="k-panel"><p class="k-panel-title">${icon("circle-check")}${done === list.length ? "Card complete" : `${done} of ${list.length} complete`}</p>
             <p class="text-base leading-relaxed">${done === list.length ? "All 8 sections are filled in: photo, name and role, experience, key skills, values, working style, personality and mindset." : "Some sections still need filling in."}</p></div>
           <div class="k-panel"><p class="k-panel-title">${icon("lock")}Who can see it</p>
@@ -501,7 +508,8 @@
             <div class="grid grid-cols-2 gap-4">
               ${field("Full name", "e-name", `<input id="e-name" data-field="name" class="${cx(INPUT, err(!d.name.trim()) && INVALID)}" value="${esc(d.name)}" autocomplete="name">`)}
               ${field("Current role", "e-role", `<input id="e-role" data-field="role" class="${cx(INPUT, err(!d.role.trim()) && INVALID)}" value="${esc(d.role)}">`)}
-            </div>`)}
+            </div>
+            ${field("Industry", "e-industry", `<input id="e-industry" data-field="industry" maxlength="100" class="${INPUT}" value="${esc(d.industry)}">`)}`)}
           ${section("Experience", "briefcase", `
             <div class="k-exp-grid">
               ${field("Years", "e-years", `<input id="e-years" data-field="experienceYears" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="${cx(INPUT, err(!String(d.experienceYears).trim()) && INVALID)}" value="${esc(d.experienceYears)}">`)}
@@ -509,6 +517,7 @@
             </div>
             ${chipPicker("tech", g.tech)}${chipPicker("personal", g.personal)}`)}
           ${section("How you work", "compass", chipPicker("values", g.values) + chipPicker("workingStyle", g.workingStyle) + chipPicker("personality", g.personality))}
+          ${section("How you think", "brain", MINDSETS.panel(ACCOUNT.username))}
           ${section("Mindset", "lightbulb", field("The belief that drives how you work", "e-mindset", `<textarea id="e-mindset" data-field="mindset" rows="2" maxlength="100" class="${cx(INPUT, "resize-none font-serif text-lg italic", err(!d.mindset.trim()) && INVALID)}">${esc(d.mindset)}</textarea>`))}
           <div class="flex items-center justify-between border-t pt-6">
             <p class="text-sm text-muted-foreground">${state.editErrors && done < list.length ? "Fill in the highlighted sections to save." : "You can change this again any time."}</p>
@@ -658,6 +667,7 @@
       case "role-skill": { const r = state.roles.draft; r.mustHaves = r.mustHaves.includes(d.value) ? r.mustHaves.filter((x) => x !== d.value) : r.mustHaves.length < 4 ? [...r.mustHaves, d.value] : r.mustHaves; state.roles.sentNote = false; return render(); }
       case "role-reset": state.roles.draft = cleanRole(state.roles.onFile); state.roles.errors = false; return render();
       case "edit-start": state.edit = cleanCard(JSON.parse(JSON.stringify(state.card))); state.editErrors = false; state.chipDrafts = {}; state.savedNote = false; render(); return window.scrollTo({ top: 0 });
+      case "mindset-request": return MINDSETS.openRequest(ACCOUNT.username, render);
       case "edit-cancel": state.edit = null; render(); return window.scrollTo({ top: 0 });
       case "sample-photo": state.edit.photo = APPLICANT.photo; state.photoError = ""; return render();
       case "chip": {

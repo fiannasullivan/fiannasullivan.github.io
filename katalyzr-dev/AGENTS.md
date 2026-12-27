@@ -14,6 +14,7 @@ Katalyzr is an invite-only prototype by Culminate Strategy Group (CSG) that intr
 | `home/` | The applicant homepage: Your Matches, Episodes, Your Card, Settings. Main app is `home/home.js`. |
 | `hiring-manager/` | The hiring manager's side, still in progress. |
 | `accounts.js` | Logins shared by all three pages (`window.KatalyzrAccounts`), plus per-person saved cards and sessions. |
+| `mindsets.js`, `mindsets.css` | Primary and secondary mindset on every card, plus "Request a mindset change." Shared by all four pages (`window.KatalyzrMindsets`). Made-up scores for fictional people only. |
 | `linkedin-pdf.js` | Reads a LinkedIn "Save to PDF" file in the browser to fill a card. |
 | `vendor/pdfjs/` | pdf.js (Apache 2.0). Don't edit. |
 | `tools/add-tester.py` | Makes an anonymous tester login with a hashed password. |
@@ -36,6 +37,7 @@ Each app folder has its own `CLAUDE.md` with details. Read the one for the folde
 2. **Desktop only.** Layouts assume a window at least 1200px wide. Don't add mobile layouts unless asked.
 3. **Follow [DESIGN.md](DESIGN.md)**, especially the design values (human connection, then trust) and the wording rules.
 4. **Privacy:** never add testers' real names, emails or any plain-text passwords to `accounts.js`. Testers are anonymous (`guest.NNN`). Don't log, send or store anything outside the browser.
+   This site is public, so never put a real person's mindset scores in `mindsets.js` or anywhere else in the repo.
 5. **Every change traces to evidence.** Say in the commit message what prompted it (a tester quote, a bug, a design decision), and add a row to [CHANGELOG.md](CHANGELOG.md).
 6. **No prototype shortcuts for regular users.** Katalyzr is becoming a real app. Test tools (the "Dev · jump to" menu, "Dev · Fill with sample", auto-booked calls) only show for logins with `dev: true` in `accounts.js`; check `isDev()` before adding one.
 7. Don't edit `vendor/` or the old prototypes.

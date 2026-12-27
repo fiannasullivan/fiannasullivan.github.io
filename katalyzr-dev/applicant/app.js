@@ -18,7 +18,7 @@
   const PROGRESS = ["Invited", "Card complete", "Matched", "Episode listened", "Psychologist interview", "Hiring manager interview"];
   const PROGRESS_STEPS = ["welcome", "build", "match", "episode", "psychologist", "hiring-manager"];
 
-  const EMPTY_APPLICANT = { photo: null, name: "", role: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], mindset: "" };
+  const EMPTY_APPLICANT = { photo: null, name: "", role: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], mindset: "", industry: "" };
   const SAMPLE_APPLICANT = {
     photo: "images/applicant-sample.jpg",
     name: "Jordan Ellis",
@@ -30,6 +30,7 @@
     workingStyle: ["Async-first", "Written decisions", "Deep work blocks"],
     personality: ["Direct", "Calm under pressure", "Curious"],
     mindset: "Leave every system better than you found it.",
+    industry: "Health care",
   };
   const MATCH = {
     photo: "images/hiring-manager.jpg",
@@ -43,6 +44,7 @@
     workingStyle: ["Async-first", "Written decisions", "High autonomy"],
     personality: ["Direct", "Warm", "Calm under pressure"],
     mindset: "Build calm companies in chaotic markets.",
+    industry: "Robotics", mindsetKey: "elena",
   };
   const PSYCH = { name: "Dr. Marcus Hale", title: "Talent Psychologist, CSG", credentials: "PhD, organizational psychology", photo: "images/psychologist.jpg" };
   const PODCAST = "Uncommon Operator";
@@ -72,6 +74,7 @@
 
   /* ---------- Testers (katalyzr/accounts.js) ---------- */
   // Each tester signs in with their own login, and sees their own name, invitation code, card and progress.
+  const MINDSETS = window.KatalyzrMindsets; // primary and secondary mindset (../mindsets.js)
   const ACC = window.KatalyzrAccounts || { DEMO: "jordan.ellis", find: () => null, check: async () => null, session: () => null, signIn() {}, signOut() {}, key: (b, u) => b + ":" + u, readCard: () => null, writeCard() {}, clearCard() {}, initialsPhoto: () => null };
   const LI = window.KatalyzrLinkedIn || null; // reads LinkedIn's "Save to PDF" (katalyzr/linkedin-pdf.js)
   const DEMO_ACCOUNT = { username: "jordan.ellis", name: "Jordan Ellis", code: "KTZ-0417", demo: true };
@@ -81,7 +84,7 @@
   function me() { return ACC.find(state.account.username) || ACC.find(ACC.DEMO) || DEMO_ACCOUNT; }
   const myFirstName = () => firstName(me().name) || firstName(state.applicant && state.applicant.name) || ""; // testers' logins carry no name
   // A tester's card starts with just their name. Jordan's demo card starts blank, as before.
-  const freshCard = (acc) => (acc.demo ? { ...EMPTY_APPLICANT } : { ...EMPTY_APPLICANT, name: acc.name });
+  const freshCard = (acc) => (acc.demo ? { ...EMPTY_APPLICANT, industry: MINDSETS.industryFor(acc.username) } : { ...EMPTY_APPLICANT, name: acc.name, industry: MINDSETS.industryFor(acc.username) });
   // "Fill with sample" and skipping ahead: Jordan gets his sample card; testers keep their own name and get an initials photo
   const sampleFor = (acc) => (acc.demo ? { ...SAMPLE_APPLICANT } : { ...SAMPLE_APPLICANT, name: acc.name, photo: ACC.initialsPhoto(acc.name) || SAMPLE_APPLICANT.photo });
   const INTERVIEWS = {
@@ -186,7 +189,7 @@
       experienceYears: str(a.experienceYears), experience: str(a.experience),
       skills: strList(a.skills), customPersonalSkills: strList(a.customPersonalSkills),
       values: strList(a.values), workingStyle: strList(a.workingStyle), personality: strList(a.personality),
-      mindset: str(a.mindset), linkedinUrl: str(a.linkedinUrl),
+      mindset: str(a.mindset), industry: str(a.industry), linkedinUrl: str(a.linkedinUrl),
     };
   }
   function saveProgress() {
@@ -297,7 +300,7 @@
     if (!keepCard) { state.applicant = freshCard(me()); state.linkedin = freshLinkedIn(); }
   }
   // "Restart prototype" / "Start over": the same tester starts again with a fresh card, still signed in
-  function restart() { clearProgress(); freshJourney(false); goTo("welcome"); }
+  function restart() { clearProgress(); MINDSETS.clearRequest(me().username); freshJourney(false); goTo("welcome"); }
   function signOut() {
     saveProgress();
     ACC.signOut();
@@ -472,10 +475,12 @@
         <header>
           <h3 class="${cx("font-serif text-3xl leading-tight", !p.name && "text-muted-foreground/60")}">${esc(p.name || "Your name")}</h3>
           <p class="${cx("text-sm text-muted-foreground", !sub && "italic opacity-60")}">${esc(sub || "Current role")}</p>
+          ${p.industry || editing ? `<p class="${cx("text-sm text-muted-foreground", !p.industry && "italic opacity-60")}">${esc(p.industry || "Industry")}</p>` : ""}
           ${showExp ? `<p class="${cx("mt-2 text-sm leading-relaxed text-pretty", !p.experience && "text-muted-foreground/60 italic")}">${
             p.experienceYears ? `<span class="font-medium text-foreground not-italic">${esc(p.experienceYears)} yrs · </span>` : ""
           }${esc(p.experience || "Your experience in a sentence")}</p>` : ""}
         </header>
+        ${MINDSETS.onCard(p, me().username)}
         ${traitList("Key skills", p.skills, highlight, editing)}
         ${traitList("Values", p.values, highlight, editing)}
         ${traitList("Working style", p.workingStyle, highlight, editing)}
@@ -943,7 +948,8 @@
             <div class="grid grid-cols-2 gap-4">
               ${field("Full name", "f-name", `<input id="f-name" data-field="name" class="${cx(INPUT, err(!a.name.trim()) && INVALID)}" value="${esc(a.name)}" autocomplete="name">`)}
               ${field("Current role", "f-role", `<input id="f-role" data-field="role" class="${cx(INPUT, err(!a.role.trim()) && INVALID)}" value="${esc(a.role)}" autocomplete="organization-title">`)}
-            </div>`, "user-round")}
+            </div>
+            ${field("Industry", "f-industry", `<input id="f-industry" data-field="industry" maxlength="100" class="${INPUT}" value="${esc(a.industry)}">`)}`, "user-round")}
           ${section("Experience", `
             <div class="grid grid-cols-[120px_minmax(0,1fr)] gap-4">
               ${field("Years", "f-years", `<input id="f-years" data-field="experienceYears" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="${cx(INPUT, err(!a.experienceYears.trim()) && INVALID)}" value="${esc(a.experienceYears)}">`)}
@@ -951,6 +957,7 @@
             </div>
             ${picker("tech")}${picker("personal")}`, "briefcase-business")}
           ${section("How you work", picker("values") + picker("workingStyle") + picker("personality"), "compass")}
+          ${section("How you think", MINDSETS.panel(me().username), "brain")}
           ${section("Mindset", field("The belief that drives how you work", "f-mindset", `<textarea id="f-mindset" data-field="mindset" rows="2" maxlength="100" class="${cx(INPUT, "resize-none font-serif text-lg italic", err(!a.mindset.trim()) && INVALID)}">${esc(a.mindset)}</textarea>`), "lightbulb")}
           <div class="flex items-center justify-between border-t pt-6">
             ${ready ? `<p class="flex items-center gap-2 text-sm font-medium text-primary">${icon("circle-check", "size-5")}That’s it, you’re done. No more forms.</p>` : `<p class="text-sm text-muted-foreground">Complete every section to find your match.</p>`}
@@ -1604,6 +1611,7 @@
     switch (action) {
       case "goto": return goTo(el.dataset.step);
       case "restart": return restart();
+      case "mindset-request": return MINDSETS.openRequest(me().username, render);
       case "acc-show": state.account.show = !state.account.show; return render();
       case "acc-guest": { const g = ACC.find("guest"); if (g) finishSignIn(g); return; }
       case "sign-out": return signOut();
