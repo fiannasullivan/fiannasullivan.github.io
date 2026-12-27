@@ -21,7 +21,7 @@ Katalyzr is **invite only** and **not built to scale**: CSG chooses each match b
 - **Metaphor:** trading cards. You build your card, your match has one, and the two are compared side by side.
 - **Objects:** your card, your match's card and a shared mindset fit score. The podcast episode and the two video calls are attached to the match.
 - **Feedback and state:**
-  - The card shows "X of 8" complete, and "Find my match" stays locked until it's done.
+  - The card shows "X of 7" complete, and "Find my match" stays locked until it's done.
   - Shared traits are highlighted on both cards.
   - The next step stays locked until you've listened to the episode, or said you already have.
   - A progress bar along the bottom checks off each step, and steps you've reached stay clickable.

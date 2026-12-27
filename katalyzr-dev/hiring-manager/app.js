@@ -27,7 +27,7 @@
 
   const MINDSETS = window.KatalyzrMindsets; // primary and secondary mindset (../mindsets.js)
   // The hiring manager's own card (sample = Elena, who was on Uncommon Operator)
-  const EMPTY_CARD = { photo: null, name: "", role: "", company: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], mindset: "", industry: "" };
+  const EMPTY_CARD = { photo: null, name: "", role: "", company: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], industry: "" };
   const SAMPLE_CARD = {
     photo: "images/hiring-manager.jpg",
     name: "Elena Vasquez",
@@ -39,7 +39,6 @@
     values: ["Candor", "Ownership", "Craft", "Long-term thinking"],
     workingStyle: ["Async-first", "Written decisions", "High autonomy"],
     personality: ["Direct", "Warm", "Calm under pressure"],
-    mindset: "Build calm companies in chaotic markets.",
     industry: "Robotics",
   };
   // What Culminate drafts from the hiring manager's Uncommon Operator episode (they choose the rest)
@@ -56,7 +55,6 @@
     values: ["Candor", "Ownership", "Curiosity", "Craft"],
     workingStyle: ["Async-first", "Written decisions", "Deep work blocks"],
     personality: ["Direct", "Calm under pressure", "Curious"],
-    mindset: "Leave every system better than you found it.",
     industry: "Health care", mindsetKey: "jordan",
   };
   const PSYCH = { name: "Dr. Marcus Hale", title: "Talent Psychologist, CSG", credentials: "PhD, organizational psychology", photo: "images/psychologist.jpg" };
@@ -119,7 +117,6 @@
       { label: "Values", done: a.values.length >= 2 },
       { label: "Working style", done: a.workingStyle.length >= 1 },
       { label: "Personality", done: a.personality.length >= 3 },
-      { label: "Mindset", done: !!a.mindset.trim() },
     ];
   }
   function fmt(sec) {
@@ -183,7 +180,7 @@
       experienceYears: str(a.experienceYears), experience: str(a.experience),
       skills: strList(a.skills), customPersonalSkills: strList(a.customPersonalSkills),
       values: strList(a.values), workingStyle: strList(a.workingStyle), personality: strList(a.personality),
-      mindset: str(a.mindset), industry: str(a.industry),
+      industry: str(a.industry),
     };
   }
   // Keeps only real dates (YYYY-MM-DD) and times from AVAIL_TIMES, in order
@@ -438,7 +435,7 @@
   function chip(label, isShared) {
     return `<li class="${cx("rounded-full border px-2.5 py-0.5 text-xs transition-colors", isShared ? "border-brass/60 bg-accent text-accent-foreground" : "bg-secondary/60 text-secondary-foreground")}">${isShared ? '<span class="sr-only">Shared: </span>' : ""}${esc(label)}</li>`;
   }
-  const TRAIT_ICONS = { "Key skills": "puzzle", Values: "heart", "Working style": "compass", Personality: "smile", Mindset: "lightbulb" };
+  const TRAIT_ICONS = { "Key skills": "puzzle", Values: "heart", "Working style": "compass", Personality: "smile" };
   const labelIcon = (title) => (TRAIT_ICONS[title] ? icon(TRAIT_ICONS[title], "size-3.5 text-brass") : "");
   function traitList(title, items, highlight, editing) {
     if (items.length === 0 && !editing) return "";
@@ -481,10 +478,6 @@
         ${traitList("Values", p.values, highlight, editing)}
         ${traitList("Working style", p.workingStyle, highlight, editing)}
         ${traitList("Personality", p.personality, highlight, editing)}
-        <div>
-          <p class="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${labelIcon("Mindset")}Mindset</p>
-          <blockquote class="${cx("border-l-2 border-brass pl-3 font-serif text-lg italic leading-snug text-pretty", !p.mindset && "text-muted-foreground/60")}">${p.mindset ? `“${esc(p.mindset)}”` : "The belief that drives how you work"}</blockquote>
-        </div>
       </div>
       ${footer}
     </article>`;
@@ -860,7 +853,7 @@
       <div class="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-10">
         <div class="sticky top-6 flex flex-col gap-4">${profileCard(a, { label: "You · Live preview", editing: true })}${checklistBox(list)}</div>
         <form id="build-form" class="flex flex-col gap-8 rounded-2xl border bg-card p-8" novalidate>
-          ${state.draft.imported ? `<div class="k-li-banner" role="status">${icon("headphones", "size-5")}<div><p class="font-medium">Drafted from your ${PODCAST} episode</p><p class="text-sm text-muted-foreground">We filled in your role, experience, values and working style from what you shared with Karrie. Fix anything that’s off, then choose your skills, personality and mindset. Those are yours to pick.</p></div><button type="button" data-action="draft-dismiss" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Dismiss">${icon("x", "size-4")}</button></div>` : ""}
+          ${state.draft.imported ? `<div class="k-li-banner" role="status">${icon("headphones", "size-5")}<div><p class="font-medium">Drafted from your ${PODCAST} episode</p><p class="text-sm text-muted-foreground">We filled in your role, experience, values and working style from what you shared with Karrie. Fix anything that’s off, then choose your skills and personality. Those are yours to pick.</p></div><button type="button" data-action="draft-dismiss" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Dismiss">${icon("x", "size-4")}</button></div>` : ""}
           ${section("The basics", `
             <div class="${cx("flex items-center gap-4 rounded-lg", err(!a.photo) && "outline-2 outline-offset-4 outline-red-500")}">
               ${avatar(a, "size-16 rounded-full")}
@@ -886,7 +879,6 @@
             ${picker("tech")}${picker("personal")}`, "briefcase-business")}
           ${section("How you lead and work", picker("values") + picker("workingStyle") + picker("personality"), "compass")}
           ${section("How you think", MINDSETS.panel(state.account.username), "brain")}
-          ${section("Mindset", field("The belief that drives how you lead", "f-mindset", `<textarea id="f-mindset" data-field="mindset" rows="2" maxlength="100" class="${cx(INPUT, "resize-none font-serif text-lg italic", err(!a.mindset.trim()) && INVALID)}">${esc(a.mindset)}</textarea>`), "lightbulb")}
           <div class="flex items-center justify-between border-t pt-6">
             <p class="text-sm text-muted-foreground">${ready ? "Your card is ready." : "Complete every section to continue."}</p>
             <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta h-11 gap-2 rounded-full px-5"))}">Next: set your schedule${icon("arrow-right", "size-4")}</button>
@@ -1056,7 +1048,7 @@
     const sharedList = [...c.values, ...c.workingStyle];
     return [
       { ic: "compass", title: `How ${who} works`, text: `Does their best work with ${join(lower(a.workingStyle))}. Comes across as ${join(lower(a.personality))}.` },
-      { ic: "lightbulb", title: "What drives them", text: `“${a.mindset}” — ${who} came back to this idea several times in our conversation.` },
+      { ic: "lightbulb", title: "What drives them", text: `${who} cares most about ${join(lower(a.values))}.` },
       { ic: "headphones", title: "What stayed with them from your episode", text: "Your point about calm being a competitive advantage. They asked how you keep decisions written down as the company grows." },
       { ic: "handshake", title: "Where you two will click", text: sharedList.length ? `You both care about ${join(lower(sharedList))}. Expect a conversation that gets specific fast.` : "Different strengths that complement each other well." },
     ];

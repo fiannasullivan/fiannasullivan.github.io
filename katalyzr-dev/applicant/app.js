@@ -18,7 +18,7 @@
   const PROGRESS = ["Invited", "Card complete", "Matched", "Episode listened", "Psychologist interview", "Hiring manager interview"];
   const PROGRESS_STEPS = ["welcome", "build", "match", "episode", "psychologist", "hiring-manager"];
 
-  const EMPTY_APPLICANT = { photo: null, name: "", role: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], mindset: "", industry: "" };
+  const EMPTY_APPLICANT = { photo: null, name: "", role: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], industry: "" };
   const SAMPLE_APPLICANT = {
     photo: "images/applicant-sample.jpg",
     name: "Jordan Ellis",
@@ -29,7 +29,6 @@
     values: ["Candor", "Ownership", "Curiosity", "Craft"],
     workingStyle: ["Async-first", "Written decisions", "Deep work blocks"],
     personality: ["Direct", "Calm under pressure", "Curious"],
-    mindset: "Leave every system better than you found it.",
     industry: "Health care",
   };
   const MATCH = {
@@ -43,7 +42,6 @@
     values: ["Candor", "Ownership", "Craft", "Long-term thinking"],
     workingStyle: ["Async-first", "Written decisions", "High autonomy"],
     personality: ["Direct", "Warm", "Calm under pressure"],
-    mindset: "Build calm companies in chaotic markets.",
     industry: "Robotics", mindsetKey: "elena",
   };
   const PSYCH = { name: "Dr. Marcus Hale", title: "Talent Psychologist, CSG", credentials: "PhD, organizational psychology", photo: "images/psychologist.jpg" };
@@ -133,7 +131,6 @@
       { label: "Values", done: a.values.length >= 2 },
       { label: "Working style", done: a.workingStyle.length >= 1 },
       { label: "Personality", done: a.personality.length >= 3 },
-      { label: "Mindset", done: !!a.mindset.trim() },
     ];
   }
   function fmt(sec) {
@@ -189,7 +186,7 @@
       experienceYears: str(a.experienceYears), experience: str(a.experience),
       skills: strList(a.skills), customPersonalSkills: strList(a.customPersonalSkills),
       values: strList(a.values), workingStyle: strList(a.workingStyle), personality: strList(a.personality),
-      mindset: str(a.mindset), industry: str(a.industry), linkedinUrl: str(a.linkedinUrl),
+      industry: str(a.industry), linkedinUrl: str(a.linkedinUrl),
     };
   }
   function saveProgress() {
@@ -442,7 +439,7 @@
   function chip(label, isShared) {
     return `<li class="${cx("rounded-full border px-2.5 py-0.5 text-xs transition-colors", isShared ? "border-brass/60 bg-accent text-accent-foreground" : "bg-secondary/60 text-secondary-foreground")}">${isShared ? '<span class="sr-only">Shared: </span>' : ""}${esc(label)}</li>`;
   }
-  const TRAIT_ICONS = { "Key skills": "puzzle", Values: "heart", "Working style": "compass", Personality: "smile", Mindset: "lightbulb" };
+  const TRAIT_ICONS = { "Key skills": "puzzle", Values: "heart", "Working style": "compass", Personality: "smile" };
   const labelIcon = (title) => (TRAIT_ICONS[title] ? icon(TRAIT_ICONS[title], "size-3.5 text-brass") : "");
   function traitList(title, items, highlight, editing) {
     if (items.length === 0 && !editing) return "";
@@ -485,10 +482,6 @@
         ${traitList("Values", p.values, highlight, editing)}
         ${traitList("Working style", p.workingStyle, highlight, editing)}
         ${traitList("Personality", p.personality, highlight, editing)}
-        <div>
-          <p class="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${labelIcon("Mindset")}Mindset</p>
-          <blockquote class="${cx("border-l-2 border-brass pl-3 font-serif text-lg italic leading-snug text-pretty", !p.mindset && "text-muted-foreground/60")}">${p.mindset ? `“${esc(p.mindset)}”` : "The belief that drives how you work"}</blockquote>
-        </div>
       </div>
       ${footer}
     </article>`;
@@ -906,7 +899,7 @@
       ${r.filled.length ? `<p class="text-sm text-muted-foreground"><strong class="text-foreground">Filled in:</strong> ${list(r.filled)}.</p>` : ""}
       ${r.missing.length ? `<p class="text-sm text-muted-foreground"><strong class="text-foreground">Not on your LinkedIn:</strong> ${list(r.missing)}. Add ${r.missing.length > 1 ? "them" : "it"} below.</p>` : ""}
       ${r.notes.map((n) => `<p class="text-sm text-muted-foreground">${esc(n)}</p>`).join("")}
-      <p class="text-sm text-muted-foreground">Check everything, then ${state.applicant.photo ? "" : "add a photo and "}choose your values, working style, personality and mindset. Those aren’t on LinkedIn, so they’re yours to pick.</p>
+      <p class="text-sm text-muted-foreground">Check everything, then ${state.applicant.photo ? "" : "add a photo and "}choose your values, working style and personality. Those aren’t on LinkedIn, so they’re yours to pick.</p>
     </div><button type="button" data-action="li-dismiss" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Dismiss">${icon("x", "size-4")}</button></div>`;
   }
   function buildScreen() {
@@ -958,7 +951,6 @@
             ${picker("tech")}${picker("personal")}`, "briefcase-business")}
           ${section("How you work", picker("values") + picker("workingStyle") + picker("personality"), "compass")}
           ${section("How you think", MINDSETS.panel(me().username), "brain")}
-          ${section("Mindset", field("The belief that drives how you work", "f-mindset", `<textarea id="f-mindset" data-field="mindset" rows="2" maxlength="100" class="${cx(INPUT, "resize-none font-serif text-lg italic", err(!a.mindset.trim()) && INVALID)}">${esc(a.mindset)}</textarea>`), "lightbulb")}
           <div class="flex items-center justify-between border-t pt-6">
             ${ready ? `<p class="flex items-center gap-2 text-sm font-medium text-primary">${icon("circle-check", "size-5")}That’s it, you’re done. No more forms.</p>` : `<p class="text-sm text-muted-foreground">Complete every section to find your match.</p>`}
             <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta h-11 gap-2 rounded-full px-5"))}">Find my match${icon("arrow-right", "size-4")}</button>
@@ -1195,7 +1187,7 @@
       { ic: "compass", title: `How ${first} works`, text: a.workingStyle.length || a.personality.length
         ? [a.workingStyle.length ? `Works best with ${join(lower(a.workingStyle))}.` : "", a.personality.length ? `Comes across as ${join(lower(a.personality))}.` : ""].filter(Boolean).join(" ")
         : "A thoughtful, deliberate way of working." },
-      { ic: "lightbulb", title: "What drives them", text: a.mindset ? `“${a.mindset}” — ${first} came back to this idea several times in our conversation.` : "A clear sense of why they do the work they do." },
+      { ic: "lightbulb", title: "What drives them", text: a.values.length ? `${first} cares most about ${join(lower(a.values))}.` : "A clear sense of why they do the work they do." },
       { ic: "handshake", title: `Where you two will click`, text: shared.length ? `You both care about ${join(lower(shared))}. Expect a conversation that gets specific fast.` : "Different strengths that complement each other well." },
     ];
     const allChecked = points.every((_, i) => b.checks[i] === "yes" || b.checks[i] === "no");

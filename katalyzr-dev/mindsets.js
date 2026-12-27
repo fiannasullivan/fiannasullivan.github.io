@@ -4,7 +4,6 @@
    EVERYTHING HERE IS MADE UP. The scores below belong to the fictional people in the sample data.
    This file is public, so never put a real person's scores in it. Real ones belong on the backend.
 
-   Not the same as the card's `mindset` field, which is the person's own sentence ("The belief that drives how you work").
    Mindsets are locked: they are looked up here and never saved with the card, so editing a card can't change them. */
 (function () {
   "use strict";
@@ -52,11 +51,12 @@
     const key = keyFor(username), waiting = hasRequest(username);
     return `<div class="k-mind k-mind-panel">${sampleTag(key)}${values(key)}
       <p class="k-mind-note">${LOCK}<span>${key === "placeholder" ? "These are samples for now. " : ""}You can’t edit these yourself, but people change. If they don’t sound like you anymore, ask us to take another look.</span></p>
-      ${waiting ? '<p class="k-mind-waiting" role="status">Change requested. Your mindsets stay the same until Culminate reviews it.</p>'
+      ${waiting ? '<p class="k-mind-waiting" role="status">Change requested. Your mindsets stay the same until Culminate follows up.</p>'
         : '<button type="button" class="k-mind-btn" data-action="mindset-request">Request a mindset change</button>'}</div>`;
   }
 
-  // Prototype: the request stays in this browser. A real build would send it to CSG (POST /card/mindset-request).
+  // Prototype: the request stays in this browser. A real build would send it to the backend (POST /card/mindset-request),
+  // which hands it to CSG's follow-up: often an AI interview, which isn't built yet, rather than an email.
   function hasRequest(username) { try { return !!STORE.getItem(requestKey(username)); } catch (e) { return false; } }
   function clearRequest(username) { try { STORE.removeItem(requestKey(username)); } catch (e) { /* storage unavailable */ } }
   // Its own <dialog>, outside #root, so a page redraw can't close it or lose what's been typed
@@ -66,7 +66,7 @@
     box.setAttribute("aria-labelledby", "k-mind-title");
     box.innerHTML = `<form method="dialog">
       <h2 id="k-mind-title" class="font-serif">Request a mindset change</h2>
-      <p>Tell us what’s different. Someone at Culminate will read it before anything on your card changes.</p>
+      <p>Tell us what’s different. Culminate will follow up before anything on your card changes.</p>
       <label for="k-mind-message">What’s changed?</label>
       <textarea id="k-mind-message" rows="4" maxlength="500" required autofocus></textarea>
       <div class="k-mind-actions"><button type="button" class="k-mind-btn is-plain">Cancel</button><button type="submit" class="k-mind-btn">Send request</button></div>
