@@ -31,6 +31,8 @@ Every change to the Applicant Prototype from my first self-test through the fina
 | 57 | Self-check: On the decision page the candidate's card filled the whole page under the question, and the "How we found Jordan" boxes were stacked | The card sits on the side and the boxes sit in a row | App | Yes, checked in the browser |
 | 58 | The applicant calendars still ran Monday to Sunday, so the two sides didn't match | Every calendar now runs Sunday to Saturday | App | Yes, checked every open day sits under the right weekday on both applicant calendars |
 | 59 | At the end of a month a calendar could open on a month with no days left to pick, and saved times could go out of date | Every calendar opens on the first month with an available day and can't go back before it. Today is never available. Saved times that have passed and weren't booked are removed | App | Yes, tested with the date set to Dec 31, Jan 29 and Dec 15, and coming back a week later |
+| 60 | "Repeat weekly" stopped after the 4 weeks you can pick, and there was no quick way to undo it when a time stops working | Repeating times now have no end date. An "Every week" list lets you delete one repeating time, a whole weekday, or the whole schedule at once, with Undo | App | Yes, checked months and more than a year ahead, changed single days, deleted and undid, refreshed |
+| 61 | Hiring managers couldn't change their schedule after step 2 | Added a Schedule button to their homepage that opens the same calendar in a pop-up. Times offered by the candidate update to match; a booked call stays put | App | Yes, changed it on the homepage and saw it in the introduction, before and after booking |
 
 ## Round 2: changes after analyzing the sessions (Dec 16)
 

@@ -15,6 +15,7 @@ Katalyzr is an invite-only prototype by Culminate Strategy Group (CSG) that intr
 | `hiring-manager/` | The hiring manager's side, still in progress. |
 | `accounts.js` | Logins shared by all three pages (`window.KatalyzrAccounts`), plus per-person saved cards and sessions. |
 | `mindsets.js`, `mindsets.css` | Primary and secondary mindset on every card, plus "Request a mindset change." Shared by all four pages (`window.KatalyzrMindsets`). Made-up scores for fictional people only. |
+| `schedule.js`, `schedule.css` | The hiring manager's schedule (calendar, "Repeat weekly", deleting). Shared by step 2 in `hiring-manager/` and the "Schedule" pop-up in `hiring-manager-home/` (`window.KatalyzrSchedule`). |
 | `linkedin-pdf.js` | Reads a LinkedIn "Save to PDF" file in the browser to fill a card. |
 | `vendor/pdfjs/` | pdf.js (Apache 2.0). Don't edit. |
 | `tools/add-tester.py` | Makes an anonymous tester login with a hashed password. |

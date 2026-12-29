@@ -146,6 +146,11 @@
     if (!writeJSON(progressKey(), { ...p, card })) writeJSON(progressKey(), { ...p, card: { ...card, photo: null } }); // too big a photo: saved without it
   }
 
+  /* ---------- Schedule (../schedule.js, shared with step 2 of the introduction) ---------- */
+  const SCHED = window.KatalyzrSchedule;
+  function loadSchedule() { const p = ACC ? readJSON(progressKey()) : null; return SCHED.clean(p && p.availability); }
+  function saveSchedule() { if (ACC) writeJSON(progressKey(), { ...(readJSON(progressKey()) || {}), availability: state.schedule }); }
+
   /* ---------- Roles Needed (what the hiring manager is hiring for, sent to Culminate) ---------- */
   // CSG keeps the role on the hiring manager's profile; Karrie uses it to find matches. Until there's a backend,
   // "sent" roles are kept in this browser (per login), and the first one on file is the role from the episode.
@@ -192,10 +197,12 @@
     photoError: "", // shown if an uploaded photo can't be read
     settings: { email: true, keepHistory: true, keepCard: true }, // testers start opted in to keeping match history
     open: { matches: null }, // which match row is expanded in Your Matches
-    modal: null, // "optout"
+    modal: null, // "optout" or "schedule"
+    schedule: null, // when they're free: the same schedule as step 2 of the introduction (set by loadSchedule() below)
     optedOut: false,
   };
   state.roles = loadRoles();
+  state.schedule = loadSchedule();
   const me = () => state.card;
   const them = () => HIRING_MANAGER;
   const first = (n) => str(n).trim().split(/\s+/)[0] || "";
@@ -326,7 +333,7 @@
 
   /* ---------- Pages ---------- */
   function homePage() {
-    const other = them(), current = JOURNEY.find((s) => s.current), stepNo = JOURNEY.indexOf(current) + 1;
+    const other = them(), current = JOURNEY.find((s) => s.current), stepNo = JOURNEY.indexOf(current) + 1, free = SCHED.count(state.schedule);
     const tile = (view, ic, title, sub, meta, badge) => `<button type="button" class="k-tile" data-action="view" data-view="${view}">
       <div class="k-tile-top"><span class="k-icon-tile">${icon(ic)}</span>${badge ? `<span class="k-badge">${badge}</span>` : ""}</div>
       <div><p class="k-tile-title">${title}</p><p class="k-tile-sub">${sub}</p></div>
@@ -338,6 +345,10 @@
         ${tile("roles", "briefcase", "Roles Needed", "Hiring for something new, or has the role changed? Send it to Culminate so Karrie can find the right match.", "Update your role", state.roles.onFile.source === "you" ? `Sent ${esc(state.roles.onFile.sentAt)}` : "On file")}
         ${tile("profile", "profile-card", "Your Profile", "The card your candidate sees first: how you lead and work, not a job posting.", "View your card", "Complete")}
         ${tile("settings", "settings", "Settings", "Notifications, what Katalyzr keeps, and opting out.", "Manage settings", "")}
+        <button type="button" id="open-schedule" class="k-tile k-tile-wide" data-action="modal" data-modal="schedule">
+          <span class="k-icon-tile">${icon("calendar-check")}</span>
+          <div class="k-tile-body"><p class="k-tile-title">Schedule</p><p class="k-tile-sub">Change the days and times you’re free to meet, whenever you need to.</p></div>
+          <span class="k-badge">${free ? `${free} time${free === 1 ? "" : "s"} set` : "No times set"}</span>${icon("arrow-right", "k-tile-arrow size-4")}</button>
       </div>
       ${ACCOUNT && ACCOUNT.dev ? `<a href="../hiring-manager/?restart=1" class="k-dev-link">${icon("rotate-ccw")}<span><strong>Back to start</strong><small>Dev login only · replays the hiring manager side from the invitation</small></span>${icon("arrow-right", "k-tile-arrow")}</a>` : ""}`;
   }
@@ -545,7 +556,23 @@
       <div style="margin-top:1.75rem"><button type="button" class="k-btn k-btn-outline" data-action="undo-optout">${icon("rotate-ccw")}Changed your mind? Undo</button></div></div>`;
   }
 
+  // "Schedule": step 2 of the introduction in a pop-up. Every click is saved right away.
+  function scheduleModal() {
+    const n = SCHED.count(state.schedule), low = n < SCHED.MIN;
+    return `<div class="k-modal-backdrop" data-action="close-modal"></div>
+      <div class="k-modal k-modal-schedule" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button type="button" class="k-schedule-close" data-action="close-modal" aria-label="Close">${icon("x")}</button>
+        <p class="k-eyebrow">${icon("calendar-check")}Schedule</p>
+        <h2 id="modal-title" class="k-h1" style="font-size:1.9rem">When are you free to meet?</h2>
+        <p class="k-lede">Changes save as you make them. A call you’ve already booked won’t move.</p>
+        <div class="k-schedule-grid">${SCHED.summary(state.schedule)}<div>${SCHED.calendar(state.schedule)}</div></div>
+        <div class="k-modal-actions k-schedule-actions">
+          <p class="text-sm${low ? "" : " text-muted-foreground"}"${low ? ' role="status" style="color:var(--csg-coral-deep)"' : ""}>${low ? `Keep at least ${SCHED.MIN} times open so your candidate has a real choice.` : "Your schedule is saved."}</p>
+          <button type="button" class="k-btn k-btn-coral" data-action="close-modal">Done</button></div>
+      </div>`;
+  }
   function modal() {
+    if (state.modal === "schedule") return scheduleModal();
     if (state.modal !== "optout") return "";
     return `<div class="k-modal-backdrop" data-action="close-modal"></div>
       <div class="k-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -649,10 +676,25 @@
   root.addEventListener("click", (e) => {
     try { handleClick(e); } catch (err) { console.error("Katalyzr: that action failed", err); root.innerHTML = errorPage(); }
   });
+  function closeModal() {
+    const was = state.modal; state.modal = null; render();
+    const b = was === "schedule" && document.getElementById("open-schedule"); if (b) b.focus({ preventScroll: true });
+  }
+  // Redraw while the Schedule pop-up is open, without jumping back to its top or losing the keyboard focus
+  function redrawSchedule() {
+    const box = document.querySelector(".k-modal-schedule"), top = box ? box.scrollTop : 0, d = document.activeElement ? { ...document.activeElement.dataset } : {};
+    render();
+    const now = document.querySelector(".k-modal-schedule"); if (!now) return;
+    for (const x of [now, document.querySelector(".k-modal-backdrop")]) x.style.animation = "none"; // it's already open: don't fade in again on every click
+    now.scrollTop = top;
+    const same = d.action && [...now.querySelectorAll("[data-action]")].find((b) => !b.disabled && Object.keys(d).every((k) => b.dataset[k] === d[k]));
+    (same || now.querySelector("[data-action=av-undo]") || now.querySelector("button")).focus({ preventScroll: true });
+  }
   function handleClick(e) {
     const el = e.target.closest("[data-action]");
     if (!el || el.disabled) return;
     const d = el.dataset;
+    if (state.modal === "schedule" && SCHED.click(el, state.schedule)) { saveSchedule(); return redrawSchedule(); }
     switch (d.action) {
       case "sign-out": saveView(); try { sessionStorage.removeItem(HM_SESSION_KEY); } catch (e) { /* storage unavailable */ } location.href = "../hiring-manager/"; return;
       case "view": state.view = d.view; state.edit = null; state.savedNote = false; state.roles.sentNote = false; state.open = { matches: null }; render(); return window.scrollTo({ top: 0 });
@@ -671,8 +713,11 @@
       case "chip-add": return addChip(d.key);
       case "toggle": state.settings[d.key] = !state.settings[d.key]; return render();
       case "row": state.open[d.page] = state.open[d.page] === d.id ? null : d.id; return render();
-      case "modal": state.modal = d.modal; return render();
-      case "close-modal": state.modal = null; return render();
+      case "modal":
+        state.modal = d.modal;
+        if (d.modal === "schedule") { state.schedule = loadSchedule(); state.schedule.month = null; state.schedule.date = null; SCHED.clearUndo(); }
+        render(); { const b = document.querySelector(".k-modal button"); if (b) b.focus(); } return;
+      case "close-modal": return closeModal();
       case "confirm-optout": state.modal = null; state.optedOut = true; return render();
       case "undo-optout": state.optedOut = false; state.view = "home"; return render();
       case "retry": return render();
@@ -695,6 +740,7 @@
   });
   root.addEventListener("change", (e) => {
     const t = e.target;
+    if (t.id === "av-weekly") { state.schedule.weekly = t.checked; saveSchedule(); return redrawSchedule(); }
     if (t.id === "r-timing") { state.roles.draft.timing = TIMINGS.includes(t.value) ? t.value : ""; state.roles.sentNote = false; return render(); }
     if (t.id === "e-photo" && t.files && t.files[0]) {
       readPhoto(t.files[0], (url) => { state.edit.photo = url; state.photoError = ""; render(); },
@@ -722,7 +768,7 @@
     state.card = state.edit; state.edit = null; state.savedNote = true; saveCard(state.card);
     render(); window.scrollTo({ top: 0 });
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.modal) { state.modal = null; render(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.modal) closeModal(); });
 
   loadView();
   render();

@@ -64,11 +64,9 @@
 
   // Step 2: the times the hiring manager is free to meet, in 1-hour blocks (8:00 AM to 6:00 PM, Central).
   // Hour-long blocks leave room between calls. The candidate offers 3 of these times; the hiring manager picks one.
-  const AVAIL_TIMES = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
-  const MIN_AVAIL = 3; // at least this many times, so the candidate has a real choice
-  const AVAIL_WEEKS = 4; // how far ahead they can set times
-  const SAMPLE_AVAIL_TIMES = ["10:00 AM", "11:00 AM", "2:00 PM", "3:00 PM"]; // dev "Fill with sample"
-  const freshAvailability = () => ({ month: null, date: null, times: {}, weekly: false }); // weekly: "Repeat weekly" box is checked
+  const SCHED = window.KatalyzrSchedule; // ../schedule.js, shared with the homepage's "Schedule" pop-up
+  const AVAIL_TIMES = SCHED.TIMES;
+  const MIN_AVAIL = SCHED.MIN;
 
   const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Marketing strategy", "Brand", "Content and campaigns", "Sales", "Partnerships", "Customer research", "Design", "Data analysis", "Project management", "Finance", "Fundraising", "People and HR", "Engineering leadership"];
   const PERSONAL_SKILLS = ["Team building", "Communication", "Mentoring", "Storytelling", "Negotiation", "Conflict resolution", "Decision-making", "Adaptability", "Public speaking", "Empathy"];
@@ -124,14 +122,14 @@
     return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
   }
 
-  function availCount() { return Object.values(state.availability.times).reduce((n, t) => n + t.length, 0); }
+  function availCount() { return SCHED.count(state.availability); }
 
   /* ---------- State ---------- */
   const freshAccount = () => ({ signedIn: false, username: "", password: "", confirm: "", show: false, errors: {} });
   const state = {
     step: "welcome",
     card: { ...EMPTY_CARD }, // the hiring manager's own card
-    availability: freshAvailability(), // schedule: { month shown, day open, times: { "YYYY-MM-DD": ["9:00 AM", ...] } }
+    availability: SCHED.fresh(), // schedule, see ../schedule.js
     furthest: 0, // furthest progress step reached (0–7), so going back doesn't lock later steps
     showErrors: false, // build: highlight what's missing after a failed submit
     scheduleErrors: false, // schedule: show the "pick at least 3 times" message after a failed submit
@@ -186,20 +184,6 @@
       industry: str(a.industry), linkedinUrl: str(a.linkedinUrl),
     };
   }
-  // Keeps only real dates (YYYY-MM-DD) that haven't passed, and times from AVAIL_TIMES, in order
-  function cleanAvailability(a) {
-    const out = freshAvailability();
-    if (!a || typeof a !== "object") return out;
-    const okDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
-    if (a.times && typeof a.times === "object") for (const [d, t] of Object.entries(a.times)) {
-      const list = AVAIL_TIMES.filter((x) => Array.isArray(t) && t.includes(x));
-      if (okDate(d) && isUpcoming(d) && list.length) out.times[d] = list;
-    }
-    if (okDate(a.month)) out.month = a.month;
-    if (okDate(a.date) && isUpcoming(a.date)) out.date = a.date;
-    out.weekly = a.weekly === true;
-    return out;
-  }
   function saveProgress() {
     try { writeProgress(); } catch (e) { console.warn("Katalyzr: couldn't save progress", e); }
   }
@@ -226,7 +210,7 @@
     try {
       if (STEPS.includes(d.step)) state.step = d.step;
       state.card = cleanCard(d.card);
-      state.availability = cleanAvailability(d.availability);
+      state.availability = SCHED.clean(d.availability);
       state.flipped = d.flipped === true;
       state.draft = { imported: !!(d.draft && d.draft.imported === true) };
       state.furthest = Number.isInteger(d.furthest) ? Math.max(0, Math.min(7, d.furthest)) : 0;
@@ -271,7 +255,7 @@
       const filled = Object.fromEntries(Object.entries(state.card).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : !!v)));
       state.card = cleanCard({ ...SAMPLE_CARD, ...filled });
     }
-    if (idx > STEPS.indexOf("schedule") && availCount() < MIN_AVAIL) fillSampleAvailability();
+    if (idx > STEPS.indexOf("schedule") && availCount() < MIN_AVAIL) SCHED.fillSample(state.availability);
     if (idx > STEPS.indexOf("match")) { state.intro.requested = true; state.passed.done = false; }
     if (idx > STEPS.indexOf("brief")) state.briefRead = true;
     // Dev logins: jumping to or past the interview books it, so "Join video call" works right away ("Change date" still opens the calendar)
@@ -286,6 +270,7 @@
     state.flipped = step === "match" && state.intro.requested;
     state.modal = null;
     state.call = { joined: false, seconds: 0, mic: true, cam: true, captions: true };
+    SCHED.clearUndo();
     clearTimers();
     render(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -294,21 +279,26 @@
   // picking them on their side until there's a backend)
   function candidateOffers() {
     const b = state.booking.interview;
+    if (b.confirmed) return; // a booked call never moves by itself
+    // Offered times that are no longer on the schedule are replaced; the rest stay
+    const free = (o) => slotsFor("interview", o.date).includes(o.time);
+    b.offered = b.offered.filter(free);
+    if (b.date && b.time && !free(b)) { b.date = null; b.time = null; }
     if (b.offered.length === 3) return;
-    if (availCount() < MIN_AVAIL) fillSampleAvailability();
+    if (availCount() < MIN_AVAIL) SCHED.fillSample(state.availability);
     const { start, end } = bookingWindow("interview"), all = [];
     for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) for (const t of slotsFor("interview", ymd(d))) all.push({ date: ymd(d), time: t });
-    const picks = [];
+    const picks = [...b.offered];
     for (const o of all) if (picks.length < 3 && !picks.some((p) => p.date === o.date)) picks.push(o); // one per day first
     for (const o of all) if (picks.length < 3 && !picks.some((p) => p.date === o.date && p.time === o.time)) picks.push(o); // then fill up
-    picks.sort((x, y) => (x.date + AVAIL_TIMES.indexOf(x.time)).localeCompare(y.date + AVAIL_TIMES.indexOf(y.time)));
+    picks.sort((x, y) => x.date.localeCompare(y.date) || AVAIL_TIMES.indexOf(x.time) - AVAIL_TIMES.indexOf(y.time));
     Object.assign(b, { offered: picks, mode: "offers" });
   }
   function updateCard(patch) { state.card = { ...state.card, ...patch }; render(); }
   // Back to a fresh start: no card, role, bookings or decision (doesn't touch the sign-in or anything saved)
   function resetJourney() {
     Object.assign(state, {
-      card: { ...EMPTY_CARD }, availability: freshAvailability(), flipped: false, draft: { imported: false }, linkedin: freshLinkedIn(), furthest: 0,
+      card: { ...EMPTY_CARD }, availability: SCHED.fresh(), flipped: false, draft: { imported: false }, linkedin: freshLinkedIn(), furthest: 0,
       optedOut: false, optOutReason: "", intro: { requested: false, note: "" }, passed: { done: false, reason: "", note: "" },
       briefRead: false, booking: freshBookings(), decision: { choice: null, reason: "", note: "", sent: false },
     });
@@ -953,93 +943,19 @@
       </div></div>`;
   }
 
-  // Step 2: set your schedule. A calendar like the candidate's booking calendar: pick a day, then every
-  // 1-hour block you're free that day. The candidate chooses their interview time from these.
-  function availWindow() {
-    const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + 1);
-    const end = new Date(start); end.setDate(end.getDate() + AVAIL_WEEKS * 7 - 1);
-    return { start, end };
-  }
-  function availDayOpen(ds) {
-    const d = fromYmd(ds), { start, end } = availWindow();
-    return d >= start && d <= end && d.getDay() !== 0 && d.getDay() !== 6;
-  }
-  // The same weekday in the following weeks, inside the window (e.g. Fri Dec 25 → Jan 1, Jan 8, Jan 15)
-  function laterSameWeekdays(ds) {
-    const out = [], { end } = availWindow();
-    for (const d = fromYmd(ds); ; ) { d.setDate(d.getDate() + 7); if (d > end) break; const x = ymd(d); if (availDayOpen(x)) out.push(x); }
-    return out;
-  }
-  function fillSampleAvailability() {
-    const a = state.availability, { start, end } = availWindow();
-    let days = 0;
-    for (const d = new Date(start); d <= end && days < 3; d.setDate(d.getDate() + 1)) {
-      const ds = ymd(d);
-      if (availDayOpen(ds)) { a.times[ds] = [...SAMPLE_AVAIL_TIMES]; days++; }
-    }
-  }
-  // "9:00 AM", "10:00 AM" → "9:00 – 11:00 AM" (each block is 1 hour)
-  function timeRanges(times) {
-    const idx = times.map((t) => AVAIL_TIMES.indexOf(t)).sort((x, y) => x - y), ranges = [];
-    for (const i of idx) { const last = ranges[ranges.length - 1]; if (last && i === last[1] + 1) last[1] = i; else ranges.push([i, i]); }
-    const endOf = (i) => (i + 1 < AVAIL_TIMES.length ? AVAIL_TIMES[i + 1] : "6:00 PM");
-    const join = (a, b) => { const [ta, pa] = a.split(" "), [tb, pb] = b.split(" "); return pa === pb ? `${ta} – ${tb} ${pb}` : `${a} – ${b}`; };
-    return ranges.map(([x, y]) => join(AVAIL_TIMES[x], endOf(y)));
-  }
+  // Step 2: set your schedule: pick a day, then every 1-hour block you're free. The candidate offers 3 of these.
+  // The calendar, "Repeat weekly" and the summary are in ../schedule.js (also used by the homepage's pop-up).
   function scheduleScreen() {
-    const a = state.availability, count = availCount(), ready = count >= MIN_AVAIL, { end } = availWindow();
-    const month = calendarMonth(a.month, availWindow(), availDayOpen);
-    const first = new Date(month.getFullYear(), month.getMonth(), 1);
-    const lead = first.getDay(); // Sunday-first grid
-    const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    const startMonth = firstOpenMonth(availWindow(), availDayOpen);
-    const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
-    const cells = [];
-    for (let i = 0; i < lead; i++) cells.push('<span class="k-cal-day is-blank"></span>');
-    for (let n = 1; n <= days; n++) {
-      const ds = ymd(new Date(month.getFullYear(), month.getMonth(), n)), sel = a.date === ds, has = (a.times[ds] || []).length;
-      cells.push(availDayOpen(ds)
-        ? `<button type="button" class="${cx("k-cal-day is-open", has && "has-times", sel && "is-selected")}" data-action="av-day" data-date="${ds}" aria-pressed="${sel}" aria-label="${prettyDay(ds)}${has ? `, ${has} time${has === 1 ? "" : "s"} set` : ""}">${n}</button>`
-        : `<span class="k-cal-day" aria-hidden="true">${n}</span>`);
-    }
-    const picked = a.date ? a.times[a.date] || [] : [];
-    const dayList = Object.keys(a.times).sort();
-    const summary = `<article aria-label="Your availability" class="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(60,40,10,0.18)]">
-      <div><p class="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Your availability</p>
-        <h3 class="mt-1 font-serif text-3xl leading-tight">${count ? `${count} time${count === 1 ? "" : "s"}` : '<span class="text-muted-foreground/60">No times yet</span>'}</h3>
-        <p class="text-sm text-muted-foreground">1-hour blocks, Central Time</p></div>
-      ${dayList.length ? `<ul class="flex flex-col gap-3">${dayList.map((d) => `<li class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium">${esc(shortDay(d))}</p><p class="text-sm text-muted-foreground">${timeRanges(a.times[d]).map(esc).join("<br>")}</p></div>
-          <button type="button" data-action="av-clear-day" data-date="${d}" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Remove all times on ${esc(prettyDay(d))}">${icon("x", "size-4")}</button></li>`).join("")}</ul>`
-        : '<p class="text-sm italic text-muted-foreground/70">Pick a day on the calendar, then the times you’re free.</p>'}
-    </article>`;
+    const a = state.availability, n = availCount(), ready = n >= MIN_AVAIL;
     return `<div>
-      ${pageHeading({ eyebrow: "Step 2 · Set your schedule", title: "When are you free to meet?", description: `Pick the days and times you’re free over the next ${AVAIL_WEEKS} weeks, in 1-hour blocks. Your candidate will offer you 3 of these times, and you pick the one that suits you.` })}
+      ${pageHeading({ eyebrow: "Step 2 · Set your schedule", title: "When are you free to meet?", description: `Pick the days and times you’re free over the next ${SCHED.WEEKS} weeks, in 1-hour blocks. Your candidate will offer you 3 of these times, and you pick the one that suits you.` })}
       <div class="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-10">
-        <div class="sticky top-6 flex flex-col gap-4">${summary}</div>
+        <div class="flex flex-col gap-4">${SCHED.summary(a)}</div>
         <form id="schedule-form" class="flex flex-col gap-6 rounded-2xl border bg-card p-8" novalidate>
-          <div class="k-cal">
-            <div>
-              <div class="k-cal-head">
-                <button type="button" class="k-cal-nav" data-action="av-month" data-dir="-1"${canPrev ? "" : " disabled"} aria-label="Previous month">${icon("chevron-left", "size-4")}</button>
-                <p class="font-serif text-lg">${month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
-                <button type="button" class="k-cal-nav" data-action="av-month" data-dir="1"${canNext ? "" : " disabled"} aria-label="Next month">${icon("chevron-right", "size-4")}</button>
-              </div>
-              <div class="k-cal-grid">${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
-              <p class="mt-3 flex items-center gap-4 text-xs text-muted-foreground"><span class="flex items-center gap-2"><span class="k-cal-key"></span>Can be picked</span><span class="flex items-center gap-2"><span class="k-cal-key has-times"></span>Times set</span></p>
-            </div>
-            <div class="k-cal-times is-schedule">
-              ${a.date
-                ? `<div class="mb-3 flex items-center justify-between gap-2"><p class="text-sm font-medium">${esc(prettyDay(a.date))}</p>${picked.length ? `<button type="button" data-action="av-clear-day" data-date="${a.date}" class="text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Clear day</button>` : ""}</div>
-                   ${(() => { const later = laterSameWeekdays(a.date), wd = fromYmd(a.date).toLocaleDateString("en-US", { weekday: "long" });
-                     return `<label class="k-weekly mb-3"><input type="checkbox" id="av-weekly"${a.weekly ? " checked" : ""}${later.length ? "" : " disabled"}><span><span class="font-medium">Repeat weekly</span><span class="block text-xs text-muted-foreground">${later.length ? `Times you click also change on the next ${later.length === 1 ? "" : later.length + " "}${wd}${later.length === 1 ? "" : "s"}. Uncheck it to change just this day.` : `This is the last ${wd} you can set.`}</span></span></label>`; })()}
-                   <p class="mb-3 text-xs text-muted-foreground">Click every time you’re free.</p>
-                   <div class="grid grid-cols-2 gap-2">${AVAIL_TIMES.map((t) => { const on = picked.includes(t); return `<button type="button" class="${cx("k-cal-time", on && "is-selected")}" data-action="av-time" data-time="${t}" aria-pressed="${on}">${on ? icon("check", "size-3.5") + " " : ""}${t}</button>`; }).join("")}</div>`
-                : `<div class="k-cal-empty">${icon("calendar-check", "size-6")}<p>Choose a day to set your times.</p></div>`}
-            </div>
-          </div>
+          ${SCHED.calendar(a)}
           <div class="flex items-center justify-between border-t pt-6">
-            <p class="${cx("text-sm", state.scheduleErrors && !ready ? "font-medium" : "text-muted-foreground")}"${state.scheduleErrors && !ready ? ' role="alert" style="color:var(--csg-coral-deep)"' : ""}>${ready ? "Your schedule is set." : `Pick at least ${MIN_AVAIL} times to see your match.${count ? ` (${count} so far)` : ""}`}</p>
-            <div class="flex items-center gap-3">
+            <p class="${cx("text-sm", state.scheduleErrors && !ready ? "font-medium" : "text-muted-foreground")}"${state.scheduleErrors && !ready ? ' role="alert" style="color:var(--csg-coral-deep)"' : ""}>${ready ? "Your schedule is set. You can change it from your homepage later." : `Pick at least ${MIN_AVAIL} times to see your match.${n ? ` (${n} so far)` : ""}`}</p>
+            <div class="flex shrink-0 items-center gap-3">
               ${isDev() ? button({ variant: "outline", className: "h-11 gap-2 rounded-full", attrs: 'data-action="av-sample"', content: icon("sparkles", "size-4") + "Dev · Fill with sample" }) : ""}
               <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta h-11 gap-2 rounded-full px-5"))}">See my match${icon("arrow-right", "size-4")}</button>
             </div>
@@ -1311,7 +1227,7 @@
   function slotsFor(kind, dateStr) {
     const d = fromYmd(dateStr), { start, end } = bookingWindow(kind);
     if (d < start || d > end) return [];
-    return state.availability.times[dateStr] || [];
+    return SCHED.timesOn(state.availability, dateStr);
   }
   // The booked call's start as a Date (times are Central; the prototype treats them as local time)
   function bookedStart(kind) {
@@ -1553,6 +1469,8 @@
     if (!el || el.disabled) return;
     const { action } = el.dataset;
     const c = state.call;
+    if (action === "av-sample" && !isDev()) return;
+    if (SCHED.click(el, state.availability)) { if (availCount() >= MIN_AVAIL) state.scheduleErrors = false; return render(); }
     switch (action) {
       case "goto": return goTo(el.dataset.step);
       case "restart": return restart();
@@ -1581,25 +1499,6 @@
         return;
       }
       case "chip-add": return addChip(el.dataset.key);
-      case "av-month": {
-        const a = state.availability, cur = calendarMonth(a.month, availWindow(), availDayOpen);
-        a.month = ymd(new Date(cur.getFullYear(), cur.getMonth() + Number(el.dataset.dir), 1)); return render();
-      }
-      case "av-day": state.availability.date = el.dataset.date; return render();
-      case "av-time": {
-        const a = state.availability, d = a.date, t = el.dataset.time;
-        if (!d) return;
-        const adding = !(a.times[d] || []).includes(t);
-        // "Repeat weekly" checked: the same change on this day and the same weekday in every following week
-        for (const day of a.weekly ? [d, ...laterSameWeekdays(d)] : [d]) {
-          const list = a.times[day] || [];
-          const next = adding ? AVAIL_TIMES.filter((x) => x === t || list.includes(x)) : list.filter((x) => x !== t);
-          if (next.length) a.times[day] = next; else delete a.times[day];
-        }
-        return render();
-      }
-      case "av-clear-day": delete state.availability.times[el.dataset.date]; return render();
-      case "av-sample": if (!isDev()) return; fillSampleAvailability(); state.scheduleErrors = false; return render();
       case "flip": {
         if (state.flipped) return;
         state.flipped = true;
@@ -1633,7 +1532,7 @@
         render(true); window.scrollTo({ top: 0, behavior: "smooth" }); return;
       }
       // "Change time": back to the candidate's 3 times (your current choice stays selected)
-      case "cal-reschedule": { const b = state.booking[el.dataset.kind]; Object.assign(b, { confirmed: false, skipped: false, mode: "offers" }); return render(); }
+      case "cal-reschedule": { const b = state.booking[el.dataset.kind]; Object.assign(b, { confirmed: false, skipped: false, mode: "offers" }); if (availCount() < MIN_AVAIL) return goTo("schedule"); candidateOffers(); return render(); }
       case "offer-pick": { const b = state.booking.interview; b.date = el.dataset.date; b.time = el.dataset.time; return render(); }
       case "offer-other": { const b = state.booking.interview; offerPick = b.time ? { date: b.date, time: b.time } : null; Object.assign(b, { mode: "calendar", time: null }); return render(); }
       case "offer-back": { const b = state.booking.interview; b.mode = "offers"; if (offerPick) Object.assign(b, offerPick); else if (!b.offered.some((o) => o.date === b.date && o.time === b.time)) b.time = null; offerPick = null; return render(); }

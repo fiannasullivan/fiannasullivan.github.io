@@ -219,19 +219,12 @@ h1 em.text-primary { color: var(--csg-coral-deep); }
 .k-pick3-text { display: flex; flex: 1; flex-direction: column; gap: 0.1rem; min-width: 0; }
 
 /* ---------- Hiring manager side only. Everything above is the applicant side's brand.css: change both together ---------- */
-.k-cal-times.is-schedule { max-height: none; overflow: visible; }
-.k-cal-times.is-schedule .k-cal-time { display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.5rem 0.75rem; }
 /* Big choice cards: the candidate's 3 offered times, and yes / no on the decision page */
 .k-choice { display: flex; align-items: center; gap: 1rem; width: 100%; padding: 1rem 1.25rem; border-radius: 1rem; border: 1.5px solid var(--border); background: var(--card); text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s, box-shadow 0.15s; }
 .k-choice:hover { border-color: var(--csg-indigo); }
 .k-choice.is-selected { border-color: var(--csg-indigo); background: #f3f2fb; box-shadow: 0 0 0 3px rgba(96, 93, 158, 0.18); }
 .k-choice:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .k-choice > span:last-child { display: flex; flex-direction: column; gap: 0.15rem; }
-/* Set your schedule: "Repeat weekly" box */
-.k-weekly { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.65rem 0.8rem; border-radius: 0.75rem; border: 1px solid var(--csg-lavender-line); background: var(--csg-lavender); cursor: pointer; }
-.k-weekly input { width: 1.05rem; height: 1.05rem; margin-top: 0.1rem; flex-shrink: 0; accent-color: var(--csg-indigo); cursor: pointer; }
-.k-weekly input:disabled { cursor: not-allowed; }
-.k-weekly .block { display: block; }
 /* Your decision: the candidate's card sits on the side, next to the question */
 .k-decision { grid-template-columns: minmax(0, 1fr) 360px; }
 /* Match page: the three "How we found" boxes sit in a row */

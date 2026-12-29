@@ -1,0 +1,49 @@
+/* Styles for schedule.js: step 2 of the hiring manager side and the "Schedule" pop-up on their homepage.
+   The calendar part is the same as in applicant/brand.css and hiring-manager/brand.css: change them together. */
+.k-cal { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 2rem; }
+.k-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+.k-cal-nav { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); }
+.k-cal-nav:hover { background: var(--secondary); }
+.k-cal-nav:disabled { opacity: 0.35; pointer-events: none; }
+.k-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem; text-align: center; }
+.k-cal-dow { padding: 0.25rem 0; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
+.k-cal-day { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; width: 100%; max-width: 2.9rem; margin: 0 auto; border-radius: 999px; font-size: 0.9rem; color: rgba(86, 86, 97, 0.3); }
+.k-cal-day.is-blank { visibility: hidden; }
+.k-cal-day.is-open { color: var(--csg-indigo-deep); font-weight: 600; background: #e4e3f5; border: 1.5px solid #b9b6e0; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.k-cal-day.is-open:hover { border-color: var(--csg-indigo); background: #d6d4ef; }
+.k-cal-day.is-selected { background: var(--csg-indigo); border-color: var(--csg-indigo); color: #fff; }
+.k-cal-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 999px; background: #e4e3f5; border: 1.5px solid #b9b6e0; }
+.k-cal-times { border-left: 1px solid var(--border); padding-left: 2rem; max-height: 22rem; overflow-y: auto; }
+.k-cal-time { width: 100%; padding: 0.65rem 1rem; border-radius: 0.75rem; border: 1px solid var(--border); background: var(--card); font-size: 0.9rem; font-weight: 600; color: var(--csg-navy); transition: border-color 0.15s, background 0.15s; }
+.k-cal-time:hover { border-color: var(--csg-indigo); }
+.k-cal-time.is-selected { background: var(--csg-navy); border-color: var(--csg-navy); color: #fff; }
+.k-cal-empty { display: flex; height: 100%; min-height: 12rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; text-align: center; font-size: 0.875rem; color: var(--muted-foreground); }
+.k-cal-day.has-times { position: relative; border-color: var(--csg-indigo); }
+.k-cal-day.has-times::after { content: ""; position: absolute; bottom: 0.3rem; left: 50%; width: 0.3rem; height: 0.3rem; margin-left: -0.15rem; border-radius: 999px; background: var(--csg-indigo); }
+.k-cal-day.has-times.is-selected::after { background: #fff; }
+.k-cal-key.has-times { border-color: var(--csg-indigo); }
+
+/* Hiring manager schedule */
+.k-cal-times.is-schedule { max-height: none; overflow: visible; }
+.k-cal-times.is-schedule .k-cal-time { display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.5rem 0.75rem; }
+.k-weekly { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.65rem 0.8rem; border-radius: 0.75rem; border: 1px solid var(--csg-lavender-line); background: var(--csg-lavender); cursor: pointer; }
+.k-weekly input { width: 1.05rem; height: 1.05rem; margin-top: 0.1rem; flex-shrink: 0; accent-color: var(--csg-indigo); cursor: pointer; }
+.k-weekly input:disabled { cursor: not-allowed; }
+.k-weekly .block { display: block; }
+.k-cal-day.is-later { position: relative; color: var(--csg-indigo); border: 1.5px dashed #b9b6e0; }
+.k-cal-key.is-later { background: transparent; border: 1.5px dashed #b9b6e0; }
+.k-cal-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.75rem; font-size: 0.8125rem; color: var(--muted-foreground); }
+.k-cal-legend > span { display: inline-flex; align-items: center; gap: 0.5rem; }
+/* "Every week" list: each repeating time can be deleted on its own, or a whole weekday at once */
+.k-every-title { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; }
+.k-every-title svg { color: var(--csg-indigo); }
+.k-every { padding: 0.75rem 0.85rem; border-radius: 0.9rem; border: 1px solid var(--csg-lavender-line); background: var(--csg-lavender); }
+.k-every-times { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.k-every-time { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.35rem 0.2rem 0.65rem; border-radius: 999px; border: 1px solid #b9b6e0; background: var(--card); font-size: 0.8125rem; font-weight: 600; color: var(--csg-indigo-deep); }
+.k-every-time button { display: flex; padding: 0.15rem; border-radius: 999px; color: var(--muted-foreground); cursor: pointer; }
+.k-every-time button:hover, .k-every-time button:focus-visible { background: var(--csg-pink-wash); color: var(--csg-coral-deep); }
+.k-delete { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8125rem; font-weight: 600; color: var(--csg-coral-deep); cursor: pointer; }
+.k-delete:hover { text-decoration: underline; text-underline-offset: 3px; }
+.k-delete-everything { align-self: flex-start; padding-top: 1rem; }
+.k-undo { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.85rem; border-radius: 0.75rem; background: var(--csg-navy); color: #fff; font-size: 0.875rem; }
+.k-undo button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
