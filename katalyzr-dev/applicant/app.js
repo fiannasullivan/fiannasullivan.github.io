@@ -1281,7 +1281,7 @@
     const view = b.date && slotsFor(kind, b.date).length ? b.date : null; // the day whose times are showing
     const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
-    const lead = (first.getDay() + 6) % 7, days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const lead = first.getDay(), /* Sunday-first grid */ days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     const startMonth = new Date(start.getFullYear(), start.getMonth(), 1);
     const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
     const optOn = (ds) => b.options.find((o) => o.date === ds);
@@ -1309,7 +1309,7 @@
             <p class="font-serif text-lg">${month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
             <button type="button" class="k-cal-nav" data-action="cal-month" data-kind="${kind}" data-dir="1"${canNext ? "" : " disabled"} aria-label="Next month">${icon("chevron-right", "size-4")}</button>
           </div>
-          <div class="k-cal-grid">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
+          <div class="k-cal-grid">${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
           <p class="mt-3 flex items-center gap-4 text-xs text-muted-foreground"><span class="flex items-center gap-2"><span class="k-cal-key"></span>Available</span><span class="flex items-center gap-2"><span class="k-cal-key has-times"></span>One of your times</span></p>
         </div>
         <div class="k-cal-times">
@@ -1334,7 +1334,7 @@
     const b = state.booking[kind], { start } = bookingWindow(kind);
     const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
-    const lead = (first.getDay() + 6) % 7; // Monday-first grid
+    const lead = first.getDay(); // Sunday-first grid
     const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     const startMonth = new Date(start.getFullYear(), start.getMonth(), 1);
     const canPrev = first > startMonth, canNext = first < new Date(startMonth.getFullYear(), startMonth.getMonth() + 1, 1);
@@ -1359,7 +1359,7 @@
             <p class="font-serif text-lg">${month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
             <button type="button" class="k-cal-nav" data-action="cal-month" data-kind="${kind}" data-dir="1"${canNext ? "" : " disabled"} aria-label="Next month">${icon("chevron-right", "size-4")}</button>
           </div>
-          <div class="k-cal-grid">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
+          <div class="k-cal-grid">${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
           <p class="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><span class="k-cal-key"></span>Available</p>
         </div>
         <div class="k-cal-times">

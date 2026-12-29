@@ -29,6 +29,7 @@ Every change to the Applicant Prototype from my first self-test through the fina
 | 55 | The hiring manager side still had the look and layout from before testing (coral buttons, next step far down the page, empty boxes on the intro) | Brought every applicant-side change over: periwinkle buttons, purple calendar and outlines, person outlines, Karrie's note and "How do we find candidates?" on the first page, time on each step, LinkedIn fill, hints and more skills on the card, next step at the top left of the match page, one "You both bring" list, candidate first on the side, visited steps in light purple | App | Yes, clicked through every step, refreshed, and tested a LinkedIn PDF on both sides |
 | 56 | The hiring manager's calendar ran Monday to Sunday | Weeks now run Sunday to Saturday on both hiring manager calendars; weekends still can't be picked | App | Yes, checked every open day sits under the right weekday |
 | 57 | Self-check: On the decision page the candidate's card filled the whole page under the question, and the "How we found Jordan" boxes were stacked | The card sits on the side and the boxes sit in a row | App | Yes, checked in the browser |
+| 58 | The applicant calendars still ran Monday to Sunday, so the two sides didn't match | Every calendar now runs Sunday to Saturday | App | Yes, checked every open day sits under the right weekday on both applicant calendars |
 
 ## Round 2: changes after analyzing the sessions (Dec 16)
 
