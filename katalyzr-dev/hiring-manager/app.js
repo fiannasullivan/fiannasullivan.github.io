@@ -27,7 +27,7 @@
 
   const MINDSETS = window.KatalyzrMindsets; // primary and secondary mindset (../mindsets.js)
   // The hiring manager's own card (sample = Elena, who was on Uncommon Operator)
-  const EMPTY_CARD = { photo: null, name: "", role: "", company: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], industry: "" };
+  const EMPTY_CARD = { photo: null, name: "", role: "", company: "", skills: [], experienceYears: "", experience: "", values: [], workingStyle: [], personality: [], industry: "", linkedinUrl: "" };
   const SAMPLE_CARD = {
     photo: "images/hiring-manager.jpg",
     name: "Elena Vasquez",
@@ -70,16 +70,16 @@
   const SAMPLE_AVAIL_TIMES = ["10:00 AM", "11:00 AM", "2:00 PM", "3:00 PM"]; // dev "Fill with sample"
   const freshAvailability = () => ({ month: null, date: null, times: {}, weekly: false }); // weekly: "Repeat weekly" box is checked
 
-  const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Data analysis", "Fundraising", "Engineering leadership", "Brand"];
-  const PERSONAL_SKILLS = ["Team building", "Negotiation"];
+  const TECH_SKILLS = ["Systems thinking", "Operations", "Product strategy", "Go-to-market", "Marketing strategy", "Brand", "Content and campaigns", "Sales", "Partnerships", "Customer research", "Design", "Data analysis", "Project management", "Finance", "Fundraising", "People and HR", "Engineering leadership"];
+  const PERSONAL_SKILLS = ["Team building", "Communication", "Mentoring", "Storytelling", "Negotiation", "Conflict resolution", "Decision-making", "Adaptability", "Public speaking", "Empathy"];
   const VALUES = ["Candor", "Ownership", "Curiosity", "Craft", "Long-term thinking", "Generosity", "Speed", "Humility"];
   const WORKING_STYLES = ["Async-first", "Written decisions", "Deep work blocks", "High autonomy", "Highly collaborative", "In-person energy"];
   const PERSONALITIES = ["Direct", "Warm", "Calm under pressure", "Curious", "Playful", "Restless", "Reflective"];
   const HOW_IT_WORKS = [
-    { title: "Build your card", body: "How you lead and work. We’ve drafted it from your episode.", icon: "profile-card" },
-    { title: "Set your schedule", body: "Pick the times you’re free to meet.", icon: "calendar-check" },
-    { title: "Meet one candidate", body: "Chosen by hand by Culminate. No stack of résumés.", icon: "user-round" },
-    { title: "One conversation", body: "They talk with our psychologist first, then with you.", icon: "messages-square" },
+    { title: "Build your card", time: "About 5 min", body: "A one-page snapshot of how you lead and work. Start it from LinkedIn or your episode.", icon: "profile-card" },
+    { title: "Set your schedule", time: "A minute or two", body: "Pick the times you’re free to meet.", icon: "calendar-check" },
+    { title: "Meet one candidate", time: "Your pace", body: "Chosen by hand by Culminate. No stack of résumés.", icon: "user-round" },
+    { title: "One conversation", time: "At a time you pick", body: "They talk with our psychologist first, then with you.", icon: "messages-square" },
   ];
   const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
   const INTERVIEW = {
@@ -132,12 +132,14 @@
     step: "welcome",
     card: { ...EMPTY_CARD }, // the hiring manager's own card
     availability: freshAvailability(), // schedule: { month shown, day open, times: { "YYYY-MM-DD": ["9:00 AM", ...] } }
+    furthest: 0, // furthest progress step reached (0–7), so going back doesn't lock later steps
     showErrors: false, // build: highlight what's missing after a failed submit
     scheduleErrors: false, // schedule: show the "pick at least 3 times" message after a failed submit
     chipDrafts: {},
     flipped: false, // match: has the candidate card been flipped over?
-    modal: null, // "how", "optout", "request" (request the introduction), "pass" (not the right fit)
+    modal: null, // "linkedin" (fill card from LinkedIn), "optout", "request" (request the introduction), "pass" (not the right fit)
     draft: { imported: false }, // build: card filled from the episode draft
+    linkedin: freshLinkedIn(), // build: fill the card from their LinkedIn PDF (same as the applicant side)
     booking: freshBookings(), // interview: the day and time picked
     optedOut: false,
     optOutReason: "",
@@ -150,6 +152,7 @@
     call: { joined: false, seconds: 0, mic: true, cam: true, captions: true },
     decision: { choice: null, reason: "", note: "", sent: false }, // decision: yes / no after the interview
   };
+  function freshLinkedIn() { return { url: "", status: "idle", error: "", imported: false, result: null }; }
   function freshBookings() {
     // offered: the 3 times the candidate picked from your schedule; you choose one of them (by: "offer"),
     // or another time from your schedule if none work (by: "you", mode: "calendar")
@@ -180,7 +183,7 @@
       experienceYears: str(a.experienceYears), experience: str(a.experience),
       skills: strList(a.skills), customPersonalSkills: strList(a.customPersonalSkills),
       values: strList(a.values), workingStyle: strList(a.workingStyle), personality: strList(a.personality),
-      industry: str(a.industry),
+      industry: str(a.industry), linkedinUrl: str(a.linkedinUrl),
     };
   }
   // Keeps only real dates (YYYY-MM-DD) and times from AVAIL_TIMES, in order
@@ -204,7 +207,8 @@
     if (!state.account.signedIn || !state.account.username) return; // nothing to save before sign-in
     const key = progressKey(state.account.username);
     const data = {
-      step: state.step, card: state.card, availability: state.availability, flipped: state.flipped, draft: state.draft,
+      step: state.step, card: state.card, availability: state.availability, flipped: state.flipped, draft: state.draft, furthest: state.furthest,
+      linkedin: { url: state.linkedin.url, imported: state.linkedin.imported, result: state.linkedin.result },
       booking: state.booking, optedOut: state.optedOut, optOutReason: state.optOutReason,
       intro: state.intro, passed: state.passed, briefRead: state.briefRead, decision: state.decision,
     };
@@ -225,6 +229,11 @@
       state.availability = cleanAvailability(d.availability);
       state.flipped = d.flipped === true;
       state.draft = { imported: !!(d.draft && d.draft.imported === true) };
+      state.furthest = Number.isInteger(d.furthest) ? Math.max(0, Math.min(7, d.furthest)) : 0;
+      if (d.linkedin && typeof d.linkedin === "object") {
+        const r = d.linkedin.result && typeof d.linkedin.result === "object" ? d.linkedin.result : null;
+        state.linkedin = { ...freshLinkedIn(), url: str(d.linkedin.url), imported: d.linkedin.imported === true, result: r ? { filled: strList(r.filled), missing: strList(r.missing), notes: strList(r.notes) } : null };
+      }
       const b = d.booking && d.booking.interview;
       if (b && typeof b === "object") {
         const okDate = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date), okTime = AVAIL_TIMES.includes(b.time);
@@ -289,7 +298,7 @@
   // Back to a fresh start: no card, role, bookings or decision (doesn't touch the sign-in or anything saved)
   function resetJourney() {
     Object.assign(state, {
-      card: { ...EMPTY_CARD }, availability: freshAvailability(), flipped: false, draft: { imported: false },
+      card: { ...EMPTY_CARD }, availability: freshAvailability(), flipped: false, draft: { imported: false }, linkedin: freshLinkedIn(), furthest: 0,
       optedOut: false, optOutReason: "", intro: { requested: false, note: "" }, passed: { done: false, reason: "", note: "" },
       briefRead: false, booking: freshBookings(), decision: { choice: null, reason: "", note: "", sent: false },
     });
@@ -412,7 +421,7 @@
   const iconTile = (name, size = "size-10") =>
     `<span class="${cx("flex shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground", size)}">${icon(name, "size-5")}</span>`;
   // Icon shown next to each page's eyebrow label
-  const STEP_ICONS = { build: "profile-card", role: "briefcase-business", match: "handshake", brief: "brain", interview: "video", decision: "circle-check", complete: "party-popper" };
+  const STEP_ICONS = { build: "profile-card", schedule: "calendar-check", match: "handshake", brief: "brain", interview: "video", decision: "circle-check", complete: "party-popper" };
   function pageHeading({ eyebrow, title, description }) {
     const ic = STEP_ICONS[state.step];
     return `<div class="mb-8 max-w-2xl">
@@ -507,8 +516,8 @@
           <p class="mt-1 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Mindset fit</p>
         </div>
       </div>
-      <div class="mt-8 flex w-full max-w-xs flex-col gap-5">
-        ${box("Overlapping skills", c.skills, "puzzle")}${box("Matching values", c.values, "heart")}${box("Personality fit", traits, "smile")}
+      <div class="mt-8 w-full max-w-xs">
+        ${box("You both bring", [...c.skills, ...c.values, ...traits], "sparkles")}
       </div>
       ${children ? `<div class="mt-8 w-full max-w-xs">${children}</div>` : ""}
     </section>`;
@@ -525,7 +534,7 @@
     switch (state.step) {
       case "welcome": case "build": return 1;
       case "schedule": return 2;
-      case "match": return state.intro.requested ? 4 : 3;
+      case "match": return state.intro.requested && !state.passed.done ? 4 : 3;
       case "brief": return 4;
       case "interview": return 5;
       case "decision": return 6;
@@ -534,26 +543,31 @@
   }
   function progressNav() {
     const s = progressStage();
-    const canGoBack = (i) => i < s && PROGRESS_STEPS[i] !== state.step;
+    if (s > state.furthest) state.furthest = s; // remember the furthest step reached, so going back doesn't lock later steps
+    // If the card or schedule was changed and isn't complete any more, finish it before jumping past it
+    const limit = !checklist(state.card).every((c) => c.done) ? 1 : availCount() < MIN_AVAIL ? 2 : PROGRESS.length;
+    const visitedAhead = (i) => i > s && i <= Math.min(state.furthest, limit) && i < PROGRESS.length;
+    const canGoBack = (i) => (i < s || visitedAhead(i) || (i === s && state.furthest > s)) && PROGRESS_STEPS[i] !== state.step;
     const anyBack = PROGRESS.some((_, i) => canGoBack(i));
     const items = PROGRESS.map((label, i) => {
-      const status = i < s ? "done" : i === s ? "current" : "upcoming";
+      const status = i < s ? "done" : i === s ? "current" : visitedAhead(i) ? "visited" : "upcoming";
       const back = canGoBack(i);
       const dot = `<span class="${cx("flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium transition-colors",
         status === "done" && "border-primary bg-primary text-primary-foreground",
         status === "current" && "border-brass bg-accent text-accent-foreground ring-4 ring-accent/60",
-        status === "upcoming" && "bg-card text-muted-foreground")}">${
-        status === "done" ? icon("check", cx("size-3.5", back && "group-hover:hidden group-focus-visible:hidden")) + (back ? icon("arrow-left", "hidden size-3.5 group-hover:block group-focus-visible:block") : "") : i + 1
+        status === "upcoming" && "bg-card text-muted-foreground",
+        status === "visited" && "k-step-visited")}">${
+        status === "done" || status === "visited" ? icon("check", cx("size-3.5", back && "group-hover:hidden group-focus-visible:hidden")) + (back ? icon("arrow-left", "hidden size-3.5 group-hover:block group-focus-visible:block") : "") : i + 1
       }</span>`;
       const text = `<span class="${cx("whitespace-nowrap text-xs", status === "upcoming" ? "text-muted-foreground" : "font-medium text-foreground",
         back && "text-primary underline decoration-primary/40 decoration-dotted underline-offset-4 group-hover:decoration-solid group-hover:decoration-primary")}">${esc(label)}<span class="sr-only"> (${status})</span></span>`;
       return `<li class="flex flex-1 items-center last:flex-none">${
-        back ? `<button type="button" data-action="goto" data-step="${PROGRESS_STEPS[i]}" title="Go back to ${esc(label)}" class="group -mx-2 -my-1 flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">${dot}${text}</button>`
+        back ? `<button type="button" data-action="goto" data-step="${PROGRESS_STEPS[i]}" title="${status === "visited" ? "Skip ahead to" : "Go back to"} ${esc(label)}" class="group -mx-2 -my-1 flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">${dot}${text}</button>`
           : `<div class="flex items-center gap-2"${status === "current" ? ' aria-current="step"' : ""}>${dot}${text}</div>`
-      }${i < PROGRESS.length - 1 ? `<span aria-hidden="true" class="${cx("mx-3 h-px flex-1 transition-colors", i < s ? "bg-primary" : "bg-border")}"></span>` : ""}</li>`;
+      }${i < PROGRESS.length - 1 ? `<span aria-hidden="true" class="${cx("mx-3 h-px flex-1 transition-colors", i < s ? "bg-primary" : i < state.furthest ? "k-line-visited" : "bg-border")}"></span>` : ""}</li>`;
     }).join("");
     return `<nav aria-label="Your progress" class="border-t bg-card">
-      ${anyBack ? `<p class="mx-auto flex max-w-6xl items-center gap-1.5 px-8 pt-3 text-xs font-medium text-primary">${icon("arrow-left", "size-3.5")}Click any completed step to go back to it</p>` : ""}
+      ${anyBack ? `<p class="mx-auto flex max-w-6xl items-center gap-1.5 px-8 pt-3 text-xs font-medium text-primary">${icon("arrow-left", "size-3.5")}Click any step you’ve already reached to jump to it</p>` : ""}
       <ol class="${cx("mx-auto flex max-w-6xl items-center px-8 pb-4", anyBack ? "pt-2" : "pt-4")}">${items}</ol></nav>`;
   }
   function shell(content) {
@@ -563,7 +577,7 @@
       <header class="csg-header border-b"><div class="mx-auto flex max-w-7xl items-center justify-between px-8 py-4">
         <div class="flex items-center gap-3">${CSG_MARK}<span class="font-serif text-2xl tracking-tight">Katalyzr</span><span class="text-xs text-muted-foreground">by Culminate Strategy Group</span></div>
         <div class="flex items-center gap-4">
-          <span class="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">${icon("lock", "size-3")}${onAccount ? "Invite only" : "Private invitation · KTZ-HM-047"}</span>
+          <span class="flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">${icon("lock", "size-3")}${onAccount ? "Invite only" : "Private invitation · " + esc((ACC.find(state.account.username) || {}).code || "")}</span>
           ${onAccount ? "" : `<button type="button" data-action="sign-out" class="flex items-center gap-1.5 text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground" title="Signed in as ${esc(state.account.username)}">${icon("log-out", "size-3.5")}Sign out</button>`}
           ${!isDev() ? "" : `<label class="k-dev-menu flex items-center gap-2 text-xs text-muted-foreground"><span>Dev · jump to</span>
             <select id="step-select" class="rounded-md border bg-card px-2 py-1 text-xs text-foreground">${
@@ -587,6 +601,7 @@
   const THIS_ROLE = "manager";
   // Every login (applicants and hiring managers) is in katalyzr/accounts.js, stored as a salted hash.
   const ACC = window.KatalyzrAccounts;
+  const LI = window.KatalyzrLinkedIn || null; // reads LinkedIn's "Save to PDF" (katalyzr/linkedin-pdf.js)
   const isDev = () => state.account.signedIn && !!(ACC.find(state.account.username) || {}).dev; // dev logins: page-jump menu and sample shortcuts
   const APPLICANT_URL = "../applicant/";
   const HANDOFF_KEY = "katalyzr-signin-handoff"; // passes a sign-in to the other prototype for a moment
@@ -614,9 +629,10 @@
     const step = (n, title, text) => `<li class="flex gap-4"><span class="k-step-n">${n}</span><div><p class="font-medium">${title}</p><p class="text-sm text-muted-foreground">${text}</p></div></li>`;
     return `<div class="grid grid-cols-[1.1fr_1fr] items-center gap-16 py-6">
       <section aria-labelledby="account-heading">
-        <p class="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("lock", "size-4")}Invite only</p>
+        <p class="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("handshake", "size-4")}From Culminate Strategy Group</p>
         <h1 id="account-heading" class="font-serif text-6xl leading-[1.05] text-balance">Welcome to Katalyzr.</h1>
-        <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground text-pretty">Katalyzr is private. Sign in with the username and password from your invitation email to see your personal invitation.</p>
+        <p class="mt-6 max-w-xl text-lg leading-relaxed text-pretty">Katalyzr is how Culminate Strategy Group introduces hiring managers to a few hand-picked people who think the way they do. You’re here because you were invited.</p>
+        <p class="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty">It’s invite only, so sign in with the username and password from your invitation email.</p>
         <ol class="mt-8 flex max-w-md flex-col gap-5">
           ${step(1, "Find your invitation email", "It’s from Culminate Strategy Group, and it explains who we are and why you’re hearing from us.")}
           ${step(2, "Sign in with the details it gave you", "Your username and password are in the email.")}
@@ -640,7 +656,7 @@
             <button type="button" data-action="acc-show" class="k-pw-toggle" aria-label="${acc.show ? "Hide password" : "Show password"}">${icon("eye", "size-4")}${acc.show ? "Hide" : "Show"}</button></div>
           ${fieldErr("password")}
         </div>
-        <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta mt-2 h-12 w-full gap-2 rounded-full text-base"))}">Sign in${icon("arrow-right", "size-4")}</button>
+        <button type="submit" data-slot="button"${acc.checking ? " disabled" : ""} class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta mt-2 h-12 w-full gap-2 rounded-full text-base"))}">${acc.checking ? "Signing in…" : "Sign in" + icon("arrow-right", "size-4")}</button>
         <p class="text-center text-xs text-muted-foreground">Can’t find your invitation email? Contact Culminate Strategy Group.</p>
       </form>
     </div>`;
@@ -656,7 +672,7 @@
     };
     if (Object.keys(acc.errors).length) return showErrors();
     // Check the login against katalyzr/accounts.js
-    acc.checking = true;
+    acc.checking = true; render();
     let account = null;
     try { account = await ACC.check(acc.username, acc.password); }
     catch (e) { acc.errors.form = "This browser couldn’t check your sign-in. Try a recent Chrome, Edge or Safari."; }
@@ -688,12 +704,13 @@
 
   const INPUT = "w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-primary/15";
   const INVALID = "border-red-500 ring-2 ring-red-500";
-  function chipPicker({ key, label, hint, options, selected, max, invalid }) {
+  function chipPicker({ key, label, desc, hint, options, selected, max, invalid }) {
     const full = selected.length >= max;
     const all = [...options, ...selected.filter((s) => !options.includes(s))];
     const draft = state.chipDrafts[key] || "";
     return `<fieldset class="${cx(invalid && "rounded-lg outline-2 outline-offset-4 outline-red-500")}">
-      <div class="mb-2 flex items-baseline justify-between"><legend class="text-sm font-medium">${esc(label)}</legend><span class="text-xs text-muted-foreground">${selected.length}/${max} · ${esc(hint)}</span></div>
+      <div class="flex items-baseline justify-between"><legend class="text-sm font-medium">${esc(label)}</legend><span class="text-xs text-muted-foreground">${selected.length}/${max} · ${esc(hint)}</span></div>
+      ${desc ? `<p class="k-chip-desc">${esc(desc)}</p>` : ""}<div class="mb-2"></div>
       <div class="flex flex-wrap gap-2">
         ${all.map((o) => {
           const on = selected.includes(o);
@@ -713,14 +730,22 @@
       <section aria-labelledby="welcome-heading">
         <p class="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("mail-open", "size-4")}A personal invitation</p>
         <h1 id="welcome-heading" class="font-serif text-7xl leading-[1] text-balance">${esc(me)}, let’s find your <em class="text-primary">next great hire</em>.</h1>
-        <div class="mt-8 max-w-xl space-y-4 text-lg leading-relaxed text-pretty">
-          <p>Thank you for joining me on ${PODCAST}. We’ve found the perfect person we just know you’ll love. Katalyzr is how Culminate introduces you to them.</p>
-          <p class="text-muted-foreground">No job posting and no stack of résumés. One candidate, chosen by hand, who already shares how you see the world.</p>
-        </div>
-        <button type="button" data-action="modal" data-modal="how" class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("circle-help", "size-4")}How does Culminate find candidates?</button>
-        <div class="mt-8 flex items-center gap-3">
+        <p class="mt-6 max-w-xl text-lg leading-relaxed text-pretty">Katalyzr is how Culminate introduces you to one candidate, chosen by hand, who already shares how you see the world. No job posting and no stack of résumés.</p>
+        <figure class="k-inviter mt-6">
           <img src="${KARRIE.photo}" alt="${esc(KARRIE.name)}" class="k-inviter-photo">
-          <div><span class="font-medium">${esc(KARRIE.name)}</span><span class="text-sm text-muted-foreground"> · ${esc(KARRIE.title)}</span></div>
+          <div>
+            <blockquote class="text-base leading-relaxed">“Thank you for joining me on ${PODCAST}. We’ve found the perfect person we just know you’ll love.”</blockquote>
+            <figcaption class="mt-2"><span class="font-medium">${esc(KARRIE.name)}</span><span class="text-sm text-muted-foreground"> · ${esc(KARRIE.title)}</span></figcaption>
+          </div>
+        </figure>
+        <div class="k-how-found mt-4" role="region" aria-label="How do we find candidates?">
+          <p class="flex items-center gap-2 font-medium">${icon("circle-help", "size-4 text-primary")}How do we find candidates?</p>
+          <ul class="mt-2 flex flex-col gap-1.5 text-sm leading-relaxed">
+            <li>${icon("shield-check", "size-4")}<span>From public LinkedIn profiles, through LinkedIn’s official tools. No scraping, no bought lists.</span></li>
+            <li>${icon("hiring-manager", "size-4")}<span>A person at Culminate picks one for you, not an algorithm.</span></li>
+            <li>${icon("circle-check", "size-4")}<span>They said yes too: they accepted their own invitation and built their own card.</span></li>
+            <li>${icon("eye", "size-4")}<span>Only the one candidate you’re introduced to sees your card.</span></li>
+          </ul>
         </div>
         <div class="mt-10 flex items-center gap-6">
           ${button({ size: "lg", className: "csg-cta h-12 gap-2 rounded-full px-6 text-base", attrs: 'data-action="goto" data-step="build"', content: "Accept invitation" + icon("arrow-right", "size-4") })}
@@ -730,18 +755,18 @@
       <aside aria-label="How it works" class="flex flex-col gap-8">
         <div class="relative mx-auto h-72 w-full max-w-md" aria-hidden="true">
           <div class="absolute left-6 top-6 h-64 w-48 -rotate-6 rounded-2xl border bg-card p-4 shadow-lg">
-            <div class="h-28 rounded-lg bg-muted"></div><p class="mt-3 font-serif text-xl">You</p>
+            <div class="k-sil-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" class="k-silhouette" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></svg></div><p class="mt-3 font-serif text-xl">You</p>
             <div class="mt-2 flex gap-1.5"><span class="h-4 w-12 rounded-full bg-secondary"></span><span class="h-4 w-16 rounded-full bg-accent"></span></div>
           </div>
           <div class="absolute right-6 top-0 h-64 w-48 rotate-6 rounded-2xl border border-dashed border-brass bg-card/60 p-4 shadow-lg">
-            <div class="h-28 rounded-lg bg-accent/50"></div><p class="mt-3 font-serif text-xl text-muted-foreground">Your candidate</p>
+            <div class="k-sil-box is-match"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" class="k-silhouette" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></svg></div><p class="mt-3 font-serif text-xl text-muted-foreground">Your candidate</p>
             <div class="mt-2 flex gap-1.5"><span class="h-4 w-16 rounded-full bg-accent"></span><span class="h-4 w-10 rounded-full bg-secondary"></span></div>
           </div>
         </div>
         <ol class="flex flex-col gap-3">${HOW_IT_WORKS.map((h, i) => `<li class="flex items-center gap-4 rounded-xl border bg-card/70 p-4">
           <span class="csg-step-num font-serif text-3xl leading-none text-brass">${i + 1}</span>
           ${iconTile(h.icon)}
-          <div><p class="font-medium">${esc(h.title)}</p><p class="text-sm text-muted-foreground">${esc(h.body)}</p></div></li>`).join("")}</ol>
+          <div><p class="flex flex-wrap items-baseline gap-x-2 font-medium">${esc(h.title)}<span class="k-step-time">${icon("clock", "size-3.5")}${esc(h.time)}</span></p><p class="text-sm text-muted-foreground">${esc(h.body)}</p></div></li>`).join("")}</ol>
       </aside>
     </div>`;
   }
@@ -759,22 +784,38 @@
   function modal() {
     if (!state.modal) return "";
     const close = `<button type="button" data-action="close-modal" class="k-modal-close rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground" aria-label="Close">${icon("x", "size-5")}</button>`;
-    const item = (ic, title, text) => `<li class="flex gap-4">${iconTile(ic)}<div><p class="font-medium">${title}</p><p class="mt-1 text-sm leading-relaxed text-muted-foreground">${text}</p></div></li>`;
     const radios = (name, list, current) => `<div class="flex flex-col gap-2">${list.map((r, i) => `<label class="k-radio flex cursor-pointer items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm hover:bg-secondary"><input type="radio" name="${name}" id="${name}-${i}" value="${esc(r)}"${current === r ? " checked" : ""}>${esc(r)}</label>`).join("")}</div>`;
     const cand = firstName(MATCH.name);
     let body = "";
-    if (state.modal === "how") {
-      body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">About your candidate</p>
-        <h2 id="modal-title" class="font-serif text-3xl leading-tight">How Culminate finds your candidate</h2>
-        <p class="mt-3 text-base leading-relaxed text-muted-foreground">You already know us through Karrie. Here’s how we find the person you’ll meet, and why you can trust the match.</p>
+    if (state.modal === "linkedin") {
+      const li = state.linkedin, loading = li.status === "loading";
+      const linkOk = LI_URL.test(li.url.trim());
+      const profileHref = linkOk ? "https://www." + li.url.trim().match(LI_URL)[0].replace(/^www\./i, "") : "https://www.linkedin.com/";
+      const stepRow = (n, title, body) => `<li class="flex gap-4"><span class="k-step-n">${n}</span><div class="flex-1"><p class="font-medium">${title}</p>${body}</div></li>`;
+      body = `<p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("linkedin", "size-4")}Fill from LinkedIn</p>
+        <h2 id="modal-title" class="font-serif text-3xl leading-tight">Start your card from LinkedIn</h2>
+        <p class="mt-3 text-base leading-relaxed text-muted-foreground">LinkedIn doesn’t let other websites read profiles from a link, so we use the PDF of your profile that LinkedIn makes for you. It takes about 30 seconds.</p>
         <ol class="mt-6 flex flex-col gap-5">
-          ${item("shield-check", "Found through LinkedIn’s official API", "Culminate finds people using LinkedIn’s approved APIs, within LinkedIn’s terms of service. No scraping, no bought lists.")}
-          ${item("hiring-manager", "Chosen by a person, not an algorithm", `Someone at Culminate compares candidates with what you shared on ${PODCAST}, then picks one.`)}
-          ${item("circle-check", "They said yes too", "Your candidate accepted their own private invitation and built their own card. Nobody is introduced without agreeing to it.")}
-          ${item("brain", "They talk with our psychologist first", "Dr. Marcus Hale meets them before you do. You get a short Mindset brief that the candidate has read and approved.")}
-          ${item("eye", "Your details stay private", "Your card and schedule are only shared with the one candidate you’re introduced to. Nobody can browse Katalyzr.")}
+          ${stepRow(1, "Paste your LinkedIn profile link", `<div class="mt-2 flex flex-col gap-1.5">
+            <label for="li-url" class="sr-only">Your LinkedIn profile link</label>
+            <input id="li-url" type="url" inputmode="url" autocomplete="url" value="${esc(li.url)}" placeholder="linkedin.com/in/your-name"${loading ? " disabled" : ""} class="${cx(INPUT, li.error && li.errorField === "url" && INVALID)}">
+            <p class="text-xs text-muted-foreground">We use it to check the PDF is yours, and keep it on your card.</p></div>`)}
+          ${stepRow(2, "Save your profile as a PDF", `<p class="mt-1 text-sm leading-relaxed text-muted-foreground">On your LinkedIn profile, click <strong class="text-foreground">More</strong> (or <strong class="text-foreground">Resources</strong>) under your name, then <strong class="text-foreground">Save to PDF</strong>.</p>
+            <a href="${esc(profileHref)}" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">${icon("linkedin", "size-4")}${linkOk ? "Open my LinkedIn profile" : "Open LinkedIn"}</a>`)}
+          ${stepRow(3, "Upload the PDF", `<label for="li-pdf" class="${cx("mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm hover:bg-secondary focus-within:ring-3 focus-within:ring-primary/20", loading && "pointer-events-none opacity-60")}">${icon("upload", "size-4")}${loading ? "Reading " + esc(li.fileName || "your profile") + "…" : "Choose my LinkedIn PDF"}<input id="li-pdf" type="file" accept="application/pdf,.pdf" class="sr-only"${loading ? " disabled" : ""}></label>
+            <p class="mt-1.5 text-xs text-muted-foreground">Read right here in your browser. The PDF isn’t uploaded or saved anywhere.</p>`)}
         </ol>
-        <div class="mt-8 flex items-center justify-end border-t pt-5">${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="close-modal"', content: "Got it" })}</div>`;
+        ${li.error ? `<div class="k-error-box mt-5" role="alert">${icon("circle-help", "size-5")}<div><p class="text-sm">${esc(li.error)}</p></div></div>` : ""}
+        <div class="mt-6 grid grid-cols-2 gap-4">
+          <div class="rounded-xl border bg-card/70 p-4"><p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("check", "size-3.5 text-primary")}We’ll fill in</p>
+            <ul class="flex flex-col gap-1 text-sm"><li>Your name</li><li>Your title and company</li><li>Years worked, from your job dates</li><li>What you’re proudest of, from your About</li><li>Your top skills</li></ul></div>
+          <div class="rounded-xl border bg-card/70 p-4"><p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("user-round", "size-3.5 text-brass")}You’ll add</p>
+            <ul class="flex flex-col gap-1 text-sm"><li>A photo (it isn’t in the PDF)</li><li>Industry</li><li>Values</li><li>Working style</li><li>Personality</li></ul></div>
+        </div>
+        <div class="mt-8 flex items-center justify-between gap-3 border-t pt-5">
+          <span></span>
+          ${button({ variant: "outline", className: "h-11 rounded-full px-5", attrs: `data-action="close-modal"${loading ? " disabled" : ""}`, content: "Cancel" })}
+        </div>`;
     } else if (state.modal === "optout") {
       body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">Opt out</p>
         <h2 id="modal-title" class="font-serif text-3xl leading-tight">Opt out of Katalyzr?</h2>
@@ -786,7 +827,7 @@
           ${button({ size: "lg", className: "h-11 gap-2 rounded-full px-5", attrs: 'data-action="confirm-optout"', content: icon("log-out", "size-4") + "Opt out" })}
         </div>`;
     } else if (state.modal === "request") {
-      body = `<p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("send", "size-4")} Request the introduction</p>
+      body = `<p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("send", "size-4")}Request the introduction</p>
         <h2 id="modal-title" class="font-serif text-3xl leading-tight">Ask to meet ${esc(cand)}</h2>
         <p class="mt-3 text-base leading-relaxed text-muted-foreground">${esc(cand)} will see your card and your note. Culminate makes the introduction once ${esc(cand)} accepts.</p>
         <div class="mt-6 flex flex-col gap-1.5">
@@ -821,12 +862,24 @@
     const isPersonal = (s) => PERSONAL_SKILLS.includes(s) || custom.includes(s);
     const personal = a.skills.filter(isPersonal), tech = a.skills.filter((s) => !isPersonal(s));
     return {
-      tech: { label: "Technical skills", hint: "up to 3", options: TECH_SKILLS, selected: tech, max: 3, invalid: a.skills.length < 2, set: (v) => updateCard({ skills: [...v, ...personal] }) },
-      personal: { label: "Personal skills", hint: "up to 3", options: PERSONAL_SKILLS, selected: personal, max: 3, invalid: a.skills.length < 2, set: (v) => updateCard({ skills: [...tech, ...v], customPersonalSkills: v.filter((s) => !PERSONAL_SKILLS.includes(s)) }) },
-      values: { label: "Values", hint: "pick at least 2", options: VALUES, selected: a.values, max: 4, invalid: a.values.length < 2, set: (v) => updateCard({ values: v }) },
-      workingStyle: { label: "Working style", hint: "up to 3", options: WORKING_STYLES, selected: a.workingStyle, max: 3, invalid: a.workingStyle.length === 0, set: (v) => updateCard({ workingStyle: v }) },
-      personality: { label: "Personality", hint: "pick 3–4", options: PERSONALITIES, selected: a.personality, max: 4, invalid: a.personality.length < 3, set: (v) => updateCard({ personality: v }) },
+      tech: { label: "Professional skills", desc: "What you’re known for at work.", hint: "up to 3", options: TECH_SKILLS, selected: tech, max: 3, invalid: a.skills.length < 2, set: (v) => updateCard({ skills: [...v, ...personal] }) },
+      personal: { label: "Personal skills", desc: "How you work with people.", hint: "up to 3", options: PERSONAL_SKILLS, selected: personal, max: 3, invalid: a.skills.length < 2, set: (v) => updateCard({ skills: [...tech, ...v], customPersonalSkills: v.filter((s) => !PERSONAL_SKILLS.includes(s)) }) },
+      values: { label: "Values", desc: "What matters most to you at work, in your own sense of the word.", hint: "pick at least 2", options: VALUES, selected: a.values, max: 4, invalid: a.values.length < 2, set: (v) => updateCard({ values: v }) },
+      workingStyle: { label: "Working style", desc: "How you like to get work done day to day.", hint: "up to 3", options: WORKING_STYLES, selected: a.workingStyle, max: 3, invalid: a.workingStyle.length === 0, set: (v) => updateCard({ workingStyle: v }) },
+      personality: { label: "Personality", desc: "How the people you work with would describe you.", hint: "pick 3–4", options: PERSONALITIES, selected: a.personality, max: 4, invalid: a.personality.length < 3, set: (v) => updateCard({ personality: v }) },
     };
+  }
+  // Shown on "Build your card" after filling from LinkedIn: what we filled, what we couldn't find, what's left
+  function linkedInBanner() {
+    const r = state.linkedin.result || { filled: [], missing: [], notes: [] };
+    const list = (items) => items.map((x) => esc(x)).join(", ");
+    return `<div class="k-li-banner" role="status">${icon("linkedin", "size-5")}<div>
+      <p class="font-medium">Filled from your LinkedIn profile</p>
+      ${r.filled.length ? `<p class="text-sm text-muted-foreground"><strong class="text-foreground">Filled in:</strong> ${list(r.filled)}.</p>` : ""}
+      ${r.missing.length ? `<p class="text-sm text-muted-foreground"><strong class="text-foreground">Not on your LinkedIn:</strong> ${list(r.missing)}. Add ${r.missing.length > 1 ? "them" : "it"} below.</p>` : ""}
+      ${r.notes.map((n) => `<p class="text-sm text-muted-foreground">${esc(n)}</p>`).join("")}
+      <p class="text-sm text-muted-foreground">Check everything, then ${state.card.photo ? "" : "add a photo and "}choose your values, working style and personality. Those aren’t on LinkedIn, so they’re yours to pick.</p>
+    </div><button type="button" data-action="li-dismiss" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Dismiss">${icon("x", "size-4")}</button></div>`;
   }
   const field = (label, id, input) => `<div class="flex flex-col gap-1.5"><label for="${id}" class="text-sm font-medium">${label}</label>${input}</div>`;
   const section = (title, body, ic) => `<section class="flex flex-col gap-5"><h2 class="flex items-center gap-3 font-serif text-2xl">${iconTile(ic)}${esc(title)}</h2>${body}</section>`;
@@ -844,15 +897,18 @@
     const picker = (key) => chipPicker({ key, ...groups[key], invalid: err(groups[key].invalid) });
     return `<div>
       <div class="flex items-end justify-between">
-        ${pageHeading({ eyebrow: "Step 1 · Build your card", title: "This is how you’ll be introduced.", description: "Your card is what your candidate sees first. Culminate also uses it, alongside your episode and the role you define, to choose who you meet." })}
+        ${pageHeading({ eyebrow: "Step 1 · Build your card", title: "This is how you’ll be introduced.", description: "Your card is what your candidate sees first. Keep it honest and specific. It updates as you type." })}
         <div class="mb-8 flex items-center gap-3">
           ${!isDev() ? "" : button({ variant: "outline", className: "gap-2 rounded-full", attrs: 'data-action="fill-sample"', content: icon("sparkles", "size-4") + "Dev · Fill with sample" })}
-          ${button({ size: "lg", className: "csg-cta gap-2 rounded-full px-4", attrs: 'data-action="draft-import"', content: icon("headphones", "size-4") + "Use my episode draft" })}
         </div>
       </div>
       <div class="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-10">
         <div class="sticky top-6 flex flex-col gap-4">${profileCard(a, { label: "You · Live preview", editing: true })}${checklistBox(list)}</div>
         <form id="build-form" class="flex flex-col gap-8 rounded-2xl border bg-card p-8" novalidate>
+          <p class="k-only-form">${icon("clock", "size-4")}<span><strong>This card is the only form you’ll fill out.</strong> It takes about 5 minutes. After this, you just pick the times you’re free.</span></p>
+          ${state.linkedin.imported || state.draft.imported ? "" : `<div class="k-li-start"><div><p class="font-medium">Save time: start from LinkedIn or your episode</p><p class="text-sm text-muted-foreground">We’ll fill in what we can. You check the rest.</p></div>
+            <div class="flex shrink-0 items-center gap-2">${button({ variant: "outline", size: "lg", className: "gap-2 rounded-full px-4", attrs: 'data-action="draft-import"', content: icon("headphones", "size-4") + "Use my episode" })}${button({ size: "lg", className: "csg-cta gap-2 rounded-full px-4", attrs: 'data-action="modal" data-modal="linkedin"', content: icon("linkedin", "size-4") + "Fill from LinkedIn" })}</div></div>`}
+          ${state.linkedin.imported ? linkedInBanner() : ""}
           ${state.draft.imported ? `<div class="k-li-banner" role="status">${icon("headphones", "size-5")}<div><p class="font-medium">Drafted from your ${PODCAST} episode</p><p class="text-sm text-muted-foreground">We filled in your role, experience, values and working style from what you shared with Karrie. Fix anything that’s off, then choose your skills and personality. Those are yours to pick.</p></div><button type="button" data-action="draft-dismiss" class="rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Dismiss">${icon("x", "size-4")}</button></div>` : ""}
           ${section("The basics", `
             <div class="${cx("flex items-center gap-4 rounded-lg", err(!a.photo) && "outline-2 outline-offset-4 outline-red-500")}">
@@ -873,14 +929,14 @@
             </div>`, "user-round")}
           ${section("Experience", `
             <div class="grid grid-cols-[120px_minmax(0,1fr)] gap-4">
-              ${field("Years", "f-years", `<input id="f-years" data-field="experienceYears" type="number" min="0" max="60" inputmode="numeric" class="${cx(INPUT, err(!a.experienceYears.trim()) && INVALID)}" value="${esc(a.experienceYears)}">`)}
-              ${field("In one sentence, what have you built?", "f-exp", `<input id="f-exp" data-field="experience" maxlength="140" class="${cx(INPUT, err(!a.experience.trim()) && INVALID)}" value="${esc(a.experience)}">`)}
+              ${field("Years", "f-years", `<input id="f-years" data-field="experienceYears" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="${cx(INPUT, err(!a.experienceYears.trim()) && INVALID)}" value="${esc(a.experienceYears)}">`)}
+              ${field("In one sentence, what are you proudest of in your work?", "f-exp", `<input id="f-exp" data-field="experience" maxlength="140" class="${cx(INPUT, err(!a.experience.trim()) && INVALID)}" value="${esc(a.experience)}">`)}
             </div>
             ${picker("tech")}${picker("personal")}`, "briefcase-business")}
           ${section("How you lead and work", picker("values") + picker("workingStyle") + picker("personality"), "compass")}
           ${section("How you think", MINDSETS.panel(state.account.username), "brain")}
           <div class="flex items-center justify-between border-t pt-6">
-            <p class="text-sm text-muted-foreground">${ready ? "Your card is ready." : "Complete every section to continue."}</p>
+            ${ready ? `<p class="flex items-center gap-2 text-sm font-medium text-primary">${icon("circle-check", "size-5")}That’s it, your card is done. No more forms.</p>` : `<p class="text-sm text-muted-foreground">Complete every section to continue.</p>`}
             <button type="submit" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta h-11 gap-2 rounded-full px-5"))}">Next: set your schedule${icon("arrow-right", "size-4")}</button>
           </div>
         </form>
@@ -924,7 +980,7 @@
     const a = state.availability, count = availCount(), ready = count >= MIN_AVAIL, { start } = availWindow();
     const month = a.month ? fromYmd(a.month) : new Date(start.getFullYear(), start.getMonth(), 1);
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
-    const lead = (first.getDay() + 6) % 7; // Monday-first grid
+    const lead = first.getDay(); // Sunday-first grid
     const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     const startMonth = new Date(start.getFullYear(), start.getMonth(), 1), { end } = availWindow();
     const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
@@ -958,7 +1014,7 @@
                 <p class="font-serif text-lg">${month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
                 <button type="button" class="k-cal-nav" data-action="av-month" data-dir="1"${canNext ? "" : " disabled"} aria-label="Next month">${icon("chevron-right", "size-4")}</button>
               </div>
-              <div class="k-cal-grid">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
+              <div class="k-cal-grid">${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
               <p class="mt-3 flex items-center gap-4 text-xs text-muted-foreground"><span class="flex items-center gap-2"><span class="k-cal-key"></span>Can be picked</span><span class="flex items-center gap-2"><span class="k-cal-key has-times"></span>Times set</span></p>
             </div>
             <div class="k-cal-times is-schedule">
@@ -994,25 +1050,28 @@
         <span class="flip-hint flex items-center gap-1.5 text-xs font-medium text-primary">${icon("rotate-cw", "size-3.5")}Click to flip</span>
       </button>`;
     const back = `<div class="flip-back">${profileCard(MATCH, { label: "Your candidate", highlight: c.highlight })}</div>`;
-    const actions = state.intro.requested
-      ? `<div class="k-li-banner" role="status">${icon("circle-check", "size-5")}<div class="text-left"><p class="font-medium">${esc(cand)} accepted your introduction</p><p class="text-sm text-muted-foreground">Next, ${esc(cand)} talks with Dr. Marcus Hale. You’ll get the Mindset brief ${esc(cand)} approves.</p></div></div>
-         ${button({ size: "lg", className: "csg-cta mt-4 h-11 w-full gap-2 rounded-full", attrs: 'data-action="goto" data-step="brief"', content: `Read ${esc(cand)}’s Mindset brief` + icon("arrow-right", "size-4") })}`
-      : `${button({ size: "lg", className: "csg-cta h-11 w-full gap-2 rounded-full", attrs: 'data-action="modal" data-modal="request"', content: icon("send", "size-4") + `Request an introduction` })}
-         <button type="button" data-action="modal" data-modal="pass" class="mt-3 w-full text-center text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Not the right fit? Pass</button>`;
+    // Next step at the top left, under the heading, like the applicant side
+    const next = (btn, text) => `<div class="-mt-4 mb-8 flex items-center gap-4">${btn}<p class="max-w-md text-sm leading-relaxed text-muted-foreground">${text}</p></div>`;
+    const actions = !flipped ? "" : state.intro.requested
+      ? next(button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-6", attrs: 'data-action="goto" data-step="brief"', content: `Next: read ${esc(cand)}’s Mindset brief` + icon("arrow-right", "size-4") }),
+          `<span class="font-medium text-foreground">${esc(cand)} accepted your introduction.</span> ${esc(cand)} talks with Dr. Marcus Hale first, then approves a short brief for you.`)
+      : next(button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-6", attrs: 'data-action="modal" data-modal="request"', content: icon("send", "size-4") + "Request an introduction" }),
+          `${esc(cand)} will see your card, and a note if you add one. Not the right fit? <button type="button" data-action="modal" data-modal="pass" class="underline decoration-dotted underline-offset-4 hover:text-foreground">Pass on this match</button>`);
     const trust = (ic, title, text) => `<div class="rounded-xl border bg-card/70 p-4">${iconTile(ic)}<p class="mt-3 font-medium">${title}</p><p class="mt-1 text-sm text-muted-foreground">${text}</p></div>`;
     return `<div>
       ${pageHeading({ eyebrow: "Step 3 · Your match", title: flipped ? `Meet <em class="text-primary">${esc(MATCH.name)}</em>.` : "Your candidate is ready.", description: flipped ? `${esc(cand)} runs operations at ${esc(MATCH.company)}. Highlighted traits are the ones you share.` : "Culminate chose one person for you by hand, based on your episode and your card. There’s no list to scroll through." })}
+      ${actions}
       ${threeColumns(
         profileCard(state.card, { label: "You", highlight: flipped ? c.highlight : null }),
         flipped
-          ? safe("connection panel", () => connectionPanel(c, actions))
+          ? safe("connection panel", () => connectionPanel(c))
           : `<div class="flex h-full flex-col items-center pt-32 text-center">
               <div class="flex w-full items-center" aria-hidden="true"><span class="size-2 rounded-full bg-brass"></span><span class="h-px flex-1 bg-gradient-to-r from-brass to-transparent"></span><span class="h-px flex-1 bg-gradient-to-l from-brass to-transparent"></span><span class="size-2 rounded-full bg-brass"></span></div>
               <p class="mt-6 max-w-xs text-sm text-muted-foreground">Your candidate is waiting on the other side of the card.</p></div>`,
         `<div class="${cx("flip-card", flipped && "is-flipped")}"><div class="flip-inner">${front}${back}</div></div>`
       )}
       ${flipped ? `<div class="mt-10"><p class="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("shield-check", "size-4")}How we found ${esc(cand)}</p>
-        <div class="grid grid-cols-3 gap-4">
+        <div class="k-trust grid gap-4">
           ${trust("shield-check", "Through LinkedIn’s official API", `Culminate found ${esc(cand)}’s public professional profile within LinkedIn’s terms. No scraping, no bought lists.`)}
           ${trust("circle-check", `${esc(cand)} chose to be here`, `${esc(cand)} accepted a private invitation and built this card. Nobody is introduced without agreeing to it.`)}
           ${trust("brain", "A psychologist meets them first", `Before you meet, ${esc(cand)} talks with Dr. Marcus Hale and approves a short Mindset brief for you.`)}
@@ -1061,12 +1120,12 @@
       <div class="grid grid-cols-[280px_minmax(0,1fr)] items-start gap-8">
         <aside aria-label="Who's here" class="flex flex-col gap-3">
           ${profileCard(MATCH, { label: "Your candidate", variant: "compact" })}
-          ${profileCard(state.card, { label: "You", variant: "compact" })}
-          <div class="mt-2 rounded-xl border bg-card/70 p-4">
+          <div class="rounded-xl border bg-card/70 p-4">
             <p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("list-checks", "size-3.5 text-brass")}${esc(cand)} so far</p>
             <ol class="flex flex-col gap-2 text-sm">${steps.map((s) => `<li class="flex items-start gap-2">${icon("check", "mt-0.5 size-3.5 shrink-0 text-primary")}${esc(s)}</li>`).join("")}</ol>
           </div>
           ${advocateCard()}
+          ${profileCard(state.card, { label: "You", variant: "compact" })}
         </aside>
         ${safe("Mindset brief", () => `<section aria-label="${esc(cand)}’s Mindset brief" class="rounded-2xl border bg-card p-8">
           <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("circle-check", "size-4")}Approved by ${esc(cand)}</p>
@@ -1081,6 +1140,7 @@
             <p class="text-sm text-muted-foreground">Next, pick one of the 3 times ${esc(cand)} chose from your schedule.</p>
             ${button({ size: "lg", className: "csg-cta h-11 gap-2 rounded-full px-5", attrs: 'data-action="brief-read"', content: `See ${esc(cand)}’s times` + icon("arrow-right", "size-4") })}
           </div>
+          <p class="mt-5 text-sm text-muted-foreground">Not the right fit? <button type="button" data-action="modal" data-modal="pass" class="underline decoration-dotted underline-offset-4 hover:text-foreground">Let Culminate know</button></p>
         </section>`)}
       </div></div>`;
   }
@@ -1092,22 +1152,22 @@
       <div class="flex items-end justify-between">${pageHeading({ eyebrow: cfg.eyebrow, title: esc(cfg.title), description: cfg.description })}${goBetween(state.call.joined, "mb-8")}</div>
       <div class="grid grid-cols-[280px_minmax(0,1fr)] items-start gap-8">
         <aside aria-label="Who's here" class="flex flex-col gap-3">
-          ${profileCard(state.card, { label: "You", variant: "compact" })}
           ${profileCard(MATCH, { label: "Your candidate", variant: "compact" })}
-          <div class="mt-2 rounded-xl border bg-card/70 p-4">
+          <div class="rounded-xl border bg-card/70 p-4">
             <p class="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">${icon("list-checks", "size-3.5 text-brass")}What you'll cover</p>
             <ol class="flex flex-col gap-2 text-sm">${cfg.agenda.map((x, i) => `<li class="flex gap-2"><span class="font-serif text-brass">${i + 1}.</span>${esc(x)}</li>`).join("")}</ol>
           </div>
+          ${profileCard(state.card, { label: "You", variant: "compact" })}
           <p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">${icon("sparkles", "size-3.5 text-brass")}${hl.size} shared traits on your cards</p>
           <p class="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">${icon("circle-check", "size-3.5 text-primary")}You’ve read ${esc(firstName(MATCH.name))}’s Mindset brief</p>
         </aside>
-        ${state.call.joined ? safe("video call", () => videoCall(cfg)) : !b.confirmed ? (b.mode === "calendar" ? safe("booking calendar", () => bookingCalendar(kind, cfg)) : safe("offered times", () => offeredTimes(cfg))) : `<section aria-label="Join the call" class="flex aspect-video flex-col items-center justify-center gap-6 rounded-2xl border bg-card p-10 text-center">
+        ${state.call.joined ? safe("video call", () => videoCall(cfg)) : !b.confirmed ? (b.mode === "calendar" ? safe("booking calendar", () => bookingCalendar(kind, cfg)) : safe("offered times", () => offeredTimes(cfg))) : `<section aria-label="Join the call" class="k-booked flex aspect-video flex-col items-center justify-center gap-6 rounded-2xl bg-card p-10 text-center">
           <div class="flex items-center -space-x-4">
             ${avatar(state.card, "size-20 rounded-full border-4 border-card")}${avatar(MATCH, "size-20 rounded-full border-4 border-card")}${avatar(PSYCH, "size-20 rounded-full border-4 border-card")}
           </div>
           <div>
             <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">${icon("calendar-check", "size-4")}Booked for ${esc(prettyDay(b.date))} · ${b.time} CT</p>
-            <p class="mt-2 font-serif text-3xl">${callIsOpen(kind) ? `It’s time. ${esc(firstName(MATCH.name))} and Marcus are ready.` : `You’re booked with ${esc(MATCH.name)}.`}</p>
+            <p class="mt-2 font-serif text-3xl">You’re booked with ${esc(MATCH.name)}.</p>
             <p class="mt-1 text-sm text-muted-foreground">${b.by === "you" ? `You picked another time from your schedule. We’ve let ${esc(firstName(MATCH.name))} know.` : `You picked one of ${esc(firstName(MATCH.name))}’s 3 times. We’ve let them know.`}</p>
             <p class="mt-2 text-sm text-muted-foreground">${callIsOpen(kind) ? "Join whenever you’re ready." : `The call opens at ${b.time} on ${esc(prettyDay(b.date))}. We’ll email a reminder the day before.`}</p>
           </div>
@@ -1136,7 +1196,7 @@
     }
     return `<div>
       ${pageHeading({ eyebrow: "Step 6 · Your decision", title: `Would you like to move forward with ${esc(cand)}?`, description: `Your answer goes to Culminate first. ${cand} hears from Culminate, in person and with care.` })}
-      <div class="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-10">
+      <div class="k-decision grid items-start gap-10">
         <section class="flex flex-col gap-6 rounded-2xl border bg-card p-8">
           <div class="grid grid-cols-2 gap-4">
             ${option("yes", "circle-check", "Yes, let’s keep going", `Culminate shares next steps with you and ${cand}.`)}
@@ -1159,7 +1219,7 @@
         <p class="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">${icon("party-popper", "size-4")}Introduction complete</p>
         <h1 class="max-w-3xl font-serif text-6xl leading-[1.05] text-balance">${yes ? `You said yes to ${esc(cand)}.` : "Thanks for your answer."}</h1>
         <p class="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty">${yes
-          ? `Culminate will share next steps with you and ${esc(cand)}. Whatever happens next is between the two of you — Marcus is around if you’d like a sounding board.`
+          ? `Culminate will share next steps with you and ${esc(cand)}. Whatever happens next is between the two of you. Marcus is around if you’d like a sounding board.`
           : `Culminate will let ${esc(cand)} know, kindly and in person, and use what you shared${d.reason ? ` (${esc(d.reason.toLowerCase())})` : ""} to choose your next introduction.`}</p>
         ${goBetween(false, "mt-6")}
         <a href="${HOME_URL}" data-slot="button" class="${merge(cx(BTN_BASE, BTN_VARIANT.default, BTN_SIZE.lg, "csg-cta mt-8 h-12 gap-2 rounded-full px-6 text-base"))}">${icon("house", "size-4")}Take me home${icon("arrow-right", "size-4")}</a>
@@ -1268,7 +1328,7 @@
     const b = state.booking[kind], { start } = bookingWindow(kind);
     const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
-    const lead = (first.getDay() + 6) % 7; // Monday-first grid
+    const lead = first.getDay(); // Sunday-first grid
     const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     const startMonth = new Date(start.getFullYear(), start.getMonth(), 1);
     const canPrev = first > startMonth, canNext = first < new Date(startMonth.getFullYear(), startMonth.getMonth() + 1, 1);
@@ -1294,7 +1354,7 @@
             <p class="font-serif text-lg">${month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
             <button type="button" class="k-cal-nav" data-action="cal-month" data-kind="${kind}" data-dir="1"${canNext ? "" : " disabled"} aria-label="Next month">${icon("chevron-right", "size-4")}</button>
           </div>
-          <div class="k-cal-grid">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
+          <div class="k-cal-grid">${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => `<span class="k-cal-dow">${d}</span>`).join("")}${cells.join("")}</div>
           <p class="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><span class="k-cal-key"></span>On your schedule</p>
         </div>
         <div class="k-cal-times">
@@ -1404,6 +1464,47 @@
     }, 1000));
   }
 
+  /* ---------- Fill from LinkedIn ---------- */
+  // LinkedIn doesn't let other sites read a profile from its link, so people upload the PDF LinkedIn makes
+  // ("More → Save to PDF"). katalyzr/linkedin-pdf.js reads it in the browser; nothing is uploaded.
+  const LI_URL = /(?:www\.)?linkedin\.com\/in\/[\w%-]+/i;
+  async function importLinkedInPdf(file) {
+    const li = state.linkedin;
+    if (li.status === "loading") return;
+    li.error = ""; li.errorField = "";
+    const url = li.url.trim();
+    if (url && !LI_URL.test(url)) {
+      li.error = "That link doesn’t look like a LinkedIn profile. It should look like linkedin.com/in/your-name."; li.errorField = "url";
+      return render();
+    }
+    if (!/\.pdf$/i.test(file.name || "") && file.type !== "application/pdf") {
+      li.error = "That file isn’t a PDF. On your LinkedIn profile, use More → Save to PDF, then choose the file it downloads.";
+      return render();
+    }
+    if (!LI) { li.error = "The LinkedIn reader didn’t load. Refresh the page and try again, or fill in your card by hand."; return render(); }
+    li.status = "loading"; li.fileName = file.name || "your PDF"; render();
+    try {
+      const profile = await LI.readFile(file);
+      if (!profile.name || !(profile.experiences.length || profile.url || profile.topSkills.length)) throw new Error("not-linkedin");
+      const r = LI.toCard(profile, { personalSkills: PERSONAL_SKILLS, splitCompany: true });
+      const notes = [...r.notes];
+      if (url && profile.url && !LI.sameProfile(url, profile.url))
+        notes.push(`Heads up: this PDF is from ${profile.url.replace(/^https?:\/\/(www\.)?/, "")}, not the link you entered. Make sure it’s your own profile.`);
+      if (!url && profile.url) li.url = profile.url;
+      const { linkedinUrl, ...patch } = r.patch;
+      state.card = cleanCard({ ...state.card, ...patch, linkedinUrl: li.url.trim() || linkedinUrl || state.card.linkedinUrl });
+      li.result = { filled: r.filled, missing: r.missing, notes };
+      li.imported = true; state.modal = null; state.showErrors = false;
+    } catch (e) {
+      console.warn("Katalyzr: couldn't read the LinkedIn PDF", e);
+      li.error = e && e.message === "not-linkedin"
+        ? "This PDF doesn’t look like a LinkedIn profile. On your profile, use More → Save to PDF, then upload the file it downloads."
+        : "We couldn’t read that PDF. Try saving it from LinkedIn again, or fill in your card by hand.";
+    }
+    li.status = "idle";
+    render();
+  }
+
   /* ---------- Episode draft ---------- */
   // Prototype: a real build would draft the card from the episode transcript. Here it fills Elena's details.
   function importEpisodeDraft() {
@@ -1438,7 +1539,7 @@
       case "retry": return render();
       case "acc-show": state.account.show = !state.account.show; return render();
       case "modal": {
-        state.modal = el.dataset.modal; state.passErr = false; render();
+        state.modal = el.dataset.modal; state.passErr = false; state.linkedin.error = ""; state.linkedin.errorField = ""; render();
         const m = document.querySelector(".k-modal textarea, .k-modal input") || document.querySelector(".k-modal button");
         if (m) m.focus();
         return;
@@ -1446,8 +1547,9 @@
       case "close-modal": state.modal = null; return render();
       case "confirm-optout": state.optedOut = true; state.modal = null; render(true); return window.scrollTo({ top: 0, behavior: "smooth" });
       case "undo-optout": state.optedOut = false; state.optOutReason = ""; return render(true);
-      case "fill-sample": if (!isDev()) return; state.card = cleanCard(SAMPLE_CARD); state.showErrors = false; return render();
+      case "fill-sample": if (!isDev()) return; state.card = cleanCard({ ...SAMPLE_CARD, linkedinUrl: state.card.linkedinUrl }); state.showErrors = false; return render();
       case "draft-import": return importEpisodeDraft();
+      case "li-dismiss": state.linkedin.imported = false; return render();
       case "draft-dismiss": state.draft.imported = false; return render();
       case "sample-photo": state.photoError = ""; return updateCard({ photo: SAMPLE_CARD.photo });
       case "chip": {
@@ -1481,13 +1583,15 @@
         state.flipped = true;
         const card = el.closest(".flip-card");
         if (card) card.classList.add("is-flipped"); // animate the flip first,
-        return setTimeout(() => { if (state.step === "match") render(); }, 800); // then show the details
+        return setTimeout(() => { if (state.step !== "match") return; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }, 800); // then show the details, with the next step in view
       }
       // Prototype: the candidate accepts the introduction straight away
-      case "request-send": state.intro.requested = true; state.modal = null; return render();
+      case "request-send": state.intro.requested = true; state.modal = null; render(); return window.scrollTo({ top: 0, behavior: "smooth" });
       case "pass-confirm":
         if (!state.passed.reason) { state.passErr = true; return render(); }
-        state.passed.done = true; state.modal = null; render(true); return window.scrollTo({ top: 0, behavior: "smooth" });
+        state.passed.done = true; state.modal = null; state.furthest = 3; // passing locks the later steps again
+        if (state.step !== "match") return goTo("match");
+        render(true); return window.scrollTo({ top: 0, behavior: "smooth" });
       case "pass-undo": state.passed = { done: false, reason: "", note: "" }; return render(true);
       case "brief-read": state.briefRead = true; return goTo("interview");
       case "join": c.joined = true; render(true); return startCallTimer();
@@ -1529,9 +1633,11 @@
   }
   root.addEventListener("input", (e) => {
     const t = e.target;
+    if (t.dataset.field === "experienceYears") { const digits = t.value.replace(/\D/g, "").slice(0, 2); if (digits !== t.value) t.value = digits; return updateCard({ experienceYears: digits }); }
     if (t.dataset.field) return updateCard({ [t.dataset.field]: t.value });
     if (t.dataset.acc) { state.account[t.dataset.acc] = t.value; state.account.errors = {}; return render(); }
     if (t.dataset.chipInput) { state.chipDrafts[t.dataset.chipInput] = t.value; return render(); }
+    if (t.id === "li-url") { state.linkedin.url = t.value; if (state.linkedin.errorField === "url") { state.linkedin.error = ""; state.linkedin.errorField = ""; render(); } return; }
     if (t.id === "intro-note") { state.intro.note = t.value; return; }
     if (t.id === "pass-note") { state.passed.note = t.value; return; }
     if (t.id === "decision-note") { state.decision.note = t.value; return; }
@@ -1546,9 +1652,11 @@
     if (t.name === "optout-reason") { state.optOutReason = t.value; return; }
     if (t.name === "pass-reason") { state.passed.reason = t.value; state.passErr = false; return; }
     if (t.id === "f-photo" && t.files && t.files[0]) return readPhoto(t.files[0], (url) => updateCard({ photo: url }));
+    if (t.id === "li-pdf" && t.files && t.files[0]) { const f = t.files[0]; t.value = ""; return importLinkedInPdf(f); }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state.modal) { state.modal = null; render(); }
+    if (e.key === "Escape" && state.modal && state.linkedin.status !== "loading") { state.modal = null; render(); }
+    if (e.key === "Enter" && e.target.id === "li-url") { e.preventDefault(); const f = document.querySelector('label[for="li-pdf"]'); if (f) f.focus(); }
   });
   root.addEventListener("keydown", (e) => {
     const t = e.target;

@@ -195,7 +195,7 @@
 
   // Returns the card fields to fill, plus lists of what was and wasn't found (shown to the user)
   function toCard(profile, options = {}) {
-    const { techSkills = [], personalSkills = [], now = new Date() } = options;
+    const { techSkills = [], personalSkills = [], splitCompany = false, now = new Date() } = options; // splitCompany: the card has its own Company box (hiring managers)
     const patch = {}, filled = [], missing = [], notes = [];
     if (profile.name) { patch.name = profile.name; filled.push("Name"); } else missing.push("Name");
 
@@ -203,8 +203,10 @@
     const current = roles.filter((r) => r.current).sort((a, b) => b.start.year * 12 + b.start.month - (a.start.year * 12 + a.start.month))[0];
     const latest = current || roles.slice().sort((a, b) => (b.end ? b.end.year * 12 + b.end.month : 1e9) - (a.end ? a.end.year * 12 + a.end.month : 1e9))[0];
     if (latest) {
-      patch.role = [latest.title, latest.company].filter(Boolean).join(", ");
+      if (splitCompany) { patch.role = latest.title || ""; if (latest.company) patch.company = latest.company; }
+      else patch.role = [latest.title, latest.company].filter(Boolean).join(", ");
       filled.push(current ? "Current role" : "Most recent role");
+      if (patch.company) filled.push("Company");
       if (!current) notes.push(`You don’t have a current role on LinkedIn, so we used your most recent one (ended ${monthName(latest.end)}).`);
     } else if (profile.headline) { patch.role = profile.headline; filled.push("Role (from your headline)"); }
     else missing.push("Role");
