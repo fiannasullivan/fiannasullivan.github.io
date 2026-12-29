@@ -186,17 +186,17 @@
       industry: str(a.industry), linkedinUrl: str(a.linkedinUrl),
     };
   }
-  // Keeps only real dates (YYYY-MM-DD) and times from AVAIL_TIMES, in order
+  // Keeps only real dates (YYYY-MM-DD) that haven't passed, and times from AVAIL_TIMES, in order
   function cleanAvailability(a) {
     const out = freshAvailability();
     if (!a || typeof a !== "object") return out;
     const okDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
     if (a.times && typeof a.times === "object") for (const [d, t] of Object.entries(a.times)) {
       const list = AVAIL_TIMES.filter((x) => Array.isArray(t) && t.includes(x));
-      if (okDate(d) && list.length) out.times[d] = list;
+      if (okDate(d) && isUpcoming(d) && list.length) out.times[d] = list;
     }
     if (okDate(a.month)) out.month = a.month;
-    if (okDate(a.date)) out.date = a.date;
+    if (okDate(a.date) && isUpcoming(a.date)) out.date = a.date;
     out.weekly = a.weekly === true;
     return out;
   }
@@ -239,6 +239,16 @@
         const okDate = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date), okTime = AVAIL_TIMES.includes(b.time);
         const offered = Array.isArray(b.offered) ? b.offered.filter((o) => o && typeof o.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.date) && AVAIL_TIMES.includes(o.time)).slice(0, 3).map((o) => ({ date: o.date, time: o.time })) : [];
         state.booking.interview = { month: typeof b.month === "string" ? b.month : null, date: okDate ? b.date : null, time: okTime ? b.time : null, confirmed: b.confirmed === true && okDate && okTime, skipped: b.skipped === true, by: b.by === "you" ? "you" : "offer", offered, mode: b.mode === "calendar" ? "calendar" : "offers" };
+      }
+      // Coming back on a later day: offered times that have passed and were never booked can't be picked any more.
+      // The candidate offers new ones from the schedule; if the schedule has run out too, set it again first.
+      const bk = state.booking.interview;
+      if (!bk.confirmed) {
+        if (bk.date && !isUpcoming(bk.date)) { bk.date = null; bk.time = null; }
+        bk.offered = bk.offered.filter((o) => isUpcoming(o.date));
+        const at = STEPS.indexOf(state.step);
+        if (at > STEPS.indexOf("schedule") && at <= STEPS.indexOf("interview") && availCount() < MIN_AVAIL) state.step = "schedule";
+        else if (state.step === "interview") candidateOffers();
       }
       state.optedOut = d.optedOut === true;
       state.optOutReason = str(d.optOutReason);
@@ -977,12 +987,12 @@
     return ranges.map(([x, y]) => join(AVAIL_TIMES[x], endOf(y)));
   }
   function scheduleScreen() {
-    const a = state.availability, count = availCount(), ready = count >= MIN_AVAIL, { start } = availWindow();
-    const month = a.month ? fromYmd(a.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+    const a = state.availability, count = availCount(), ready = count >= MIN_AVAIL, { end } = availWindow();
+    const month = calendarMonth(a.month, availWindow(), availDayOpen);
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const lead = first.getDay(); // Sunday-first grid
     const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    const startMonth = new Date(start.getFullYear(), start.getMonth(), 1), { end } = availWindow();
+    const startMonth = firstOpenMonth(availWindow(), availDayOpen);
     const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
     const cells = [];
     for (let i = 0; i < lead; i++) cells.push('<span class="k-cal-day is-blank"></span>');
@@ -1285,6 +1295,18 @@
     const end = new Date(start); end.setDate(end.getDate() + 35);
     return { start, end };
   }
+  // The month a calendar shows: never earlier than the first month with a day you can still pick
+  // (on Dec 31 that's January, since today can't be picked). saved: the month they last looked at.
+  function firstOpenMonth({ start, end }, isOpen) {
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) if (isOpen(ymd(d))) return new Date(d.getFullYear(), d.getMonth(), 1);
+    return new Date(start.getFullYear(), start.getMonth(), 1);
+  }
+  function calendarMonth(saved, win, isOpen) {
+    const open = firstOpenMonth(win, isOpen), m = saved ? fromYmd(saved) : open;
+    return m > open ? m : open;
+  }
+  const bookingMonth = (kind) => calendarMonth(state.booking[kind].month, bookingWindow(kind), (ds) => slotsFor(kind, ds).length > 0);
+  const isUpcoming = (ds) => ds > ymd(new Date()); // tomorrow or later (YYYY-MM-DD sorts by date)
   // Open interview times = the times on your schedule (Set your schedule), from tomorrow on
   function slotsFor(kind, dateStr) {
     const d = fromYmd(dateStr), { start, end } = bookingWindow(kind);
@@ -1325,13 +1347,13 @@
     </section>`;
   }
   function bookingCalendar(kind, cfg) {
-    const b = state.booking[kind], { start } = bookingWindow(kind);
-    const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+    const b = state.booking[kind], { end } = bookingWindow(kind);
+    const month = bookingMonth(kind);
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const lead = first.getDay(); // Sunday-first grid
     const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    const startMonth = new Date(start.getFullYear(), start.getMonth(), 1);
-    const canPrev = first > startMonth, canNext = first < new Date(startMonth.getFullYear(), startMonth.getMonth() + 1, 1);
+    const startMonth = firstOpenMonth(bookingWindow(kind), (ds) => slotsFor(kind, ds).length > 0);
+    const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
     const cells = [];
     for (let i = 0; i < lead; i++) cells.push('<span class="k-cal-day is-blank"></span>');
     for (let n = 1; n <= days; n++) {
@@ -1560,7 +1582,7 @@
       }
       case "chip-add": return addChip(el.dataset.key);
       case "av-month": {
-        const a = state.availability, { start } = availWindow(), cur = a.month ? fromYmd(a.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+        const a = state.availability, cur = calendarMonth(a.month, availWindow(), availDayOpen);
         a.month = ymd(new Date(cur.getFullYear(), cur.getMonth() + Number(el.dataset.dir), 1)); return render();
       }
       case "av-day": state.availability.date = el.dataset.date; return render();
@@ -1596,8 +1618,7 @@
       case "brief-read": state.briefRead = true; return goTo("interview");
       case "join": c.joined = true; render(true); return startCallTimer();
       case "cal-month": {
-        const b = state.booking[el.dataset.kind], { start } = bookingWindow(el.dataset.kind);
-        const cur = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+        const b = state.booking[el.dataset.kind], cur = bookingMonth(el.dataset.kind);
         b.month = ymd(new Date(cur.getFullYear(), cur.getMonth() + Number(el.dataset.dir), 1));
         return render();
       }
@@ -1606,6 +1627,7 @@
       case "cal-confirm": {
         const b = state.booking[el.dataset.kind];
         if (!b.date || !b.time) return;
+        if (!isUpcoming(b.date)) { b.date = null; b.time = null; return render(); } // left open past midnight
         const offer = b.offered.some((o) => o.date === b.date && o.time === b.time);
         Object.assign(b, { confirmed: true, by: offer ? "offer" : "you", mode: "offers" });
         render(true); window.scrollTo({ top: 0, behavior: "smooth" }); return;

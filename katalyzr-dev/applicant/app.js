@@ -229,6 +229,11 @@
           state.booking[k] = { month: typeof b.month === "string" ? b.month : null, date: okDate ? b.date : null, time: okTime ? b.time : null, confirmed: b.confirmed === true && okDate && okTime, skipped: b.skipped === true, options };
         }
       }
+      // Coming back on a later day: times that have passed and were never booked can't be used any more
+      for (const b of Object.values(state.booking)) if (!b.confirmed) {
+        if (b.date && !isUpcoming(b.date)) { b.date = null; b.time = null; }
+        b.options = b.options.filter((o) => isUpcoming(o.date));
+      }
       state.optedOut = d.optedOut === true;
       state.optOutReason = str(d.optOutReason);
       if (d.brief && typeof d.brief === "object") state.brief = { approved: d.brief.approved === true, editing: false, note: str(d.brief.note), noteSent: d.brief.noteSent === true, ready: d.brief.ready === true || d.brief.approved === true, checks: cleanChecks(d.brief.checks) };
@@ -1246,6 +1251,18 @@
     const end = new Date(start); end.setDate(end.getDate() + 35);
     return { start, end };
   }
+  // The month a calendar shows: never earlier than the first month with a day you can still pick
+  // (on Dec 31 that's January, since today can't be picked). saved: the month they last looked at.
+  function firstOpenMonth({ start, end }, isOpen) {
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) if (isOpen(ymd(d))) return new Date(d.getFullYear(), d.getMonth(), 1);
+    return new Date(start.getFullYear(), start.getMonth(), 1);
+  }
+  function calendarMonth(saved, win, isOpen) {
+    const open = firstOpenMonth(win, isOpen), m = saved ? fromYmd(saved) : open;
+    return m > open ? m : open;
+  }
+  const bookingMonth = (kind) => calendarMonth(state.booking[kind].month, bookingWindow(kind), (ds) => slotsFor(kind, ds).length > 0);
+  const isUpcoming = (ds) => ds > ymd(new Date()); // tomorrow or later (YYYY-MM-DD sorts by date)
   function slotsFor(kind, dateStr) {
     const d = fromYmd(dateStr), { start, end } = bookingWindow(kind);
     if (d < start || d > end || d.getDay() === 0 || d.getDay() === 6) return [];
@@ -1277,12 +1294,12 @@
     Object.assign(b, { date: b.options[0].date, time: b.options[0].time, confirmed: true });
   }
   function pickThree(cfg) {
-    const kind = "hiring-manager", b = state.booking[kind], { start, end } = bookingWindow(kind), who = firstName(cfg.remote.name);
+    const kind = "hiring-manager", b = state.booking[kind], { end } = bookingWindow(kind), who = firstName(cfg.remote.name);
     const view = b.date && slotsFor(kind, b.date).length ? b.date : null; // the day whose times are showing
-    const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+    const month = bookingMonth(kind);
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const lead = first.getDay(), /* Sunday-first grid */ days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    const startMonth = new Date(start.getFullYear(), start.getMonth(), 1);
+    const startMonth = firstOpenMonth(bookingWindow(kind), (ds) => slotsFor(kind, ds).length > 0);
     const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
     const optOn = (ds) => b.options.find((o) => o.date === ds);
     const cells = [];
@@ -1331,13 +1348,13 @@
     </section>`;
   }
   function bookingCalendar(kind, cfg) {
-    const b = state.booking[kind], { start } = bookingWindow(kind);
-    const month = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+    const b = state.booking[kind], { end } = bookingWindow(kind);
+    const month = bookingMonth(kind);
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const lead = first.getDay(); // Sunday-first grid
     const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    const startMonth = new Date(start.getFullYear(), start.getMonth(), 1);
-    const canPrev = first > startMonth, canNext = first < new Date(startMonth.getFullYear(), startMonth.getMonth() + 1, 1);
+    const startMonth = firstOpenMonth(bookingWindow(kind), (ds) => slotsFor(kind, ds).length > 0);
+    const canPrev = first > startMonth, canNext = new Date(first.getFullYear(), first.getMonth() + 1, 1) <= end;
     const cells = [];
     for (let i = 0; i < lead; i++) cells.push('<span class="k-cal-day is-blank"></span>');
     for (let n = 1; n <= days; n++) {
@@ -1636,8 +1653,7 @@
       case "listened": state.episodeListened = true; return render();
       case "join": c.joined = true; render(true); return startCallTimer();
       case "cal-month": {
-        const b = state.booking[el.dataset.kind], { start } = bookingWindow(el.dataset.kind);
-        const cur = b.month ? fromYmd(b.month) : new Date(start.getFullYear(), start.getMonth(), 1);
+        const b = state.booking[el.dataset.kind], cur = bookingMonth(el.dataset.kind);
         b.month = ymd(new Date(cur.getFullYear(), cur.getMonth() + Number(el.dataset.dir), 1));
         return render();
       }
@@ -1651,7 +1667,7 @@
       }
       case "pick3-remove": state.booking["hiring-manager"].options.splice(Number(el.dataset.index), 1); return render();
       case "pick3-send": sendOptions(); render(true); window.scrollTo({ top: 0, behavior: "smooth" }); return;
-      case "cal-confirm": { const b = state.booking[el.dataset.kind]; if (b.date && b.time) { b.confirmed = true; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); } return; }
+      case "cal-confirm": { const b = state.booking[el.dataset.kind]; if (b.date && !isUpcoming(b.date)) { b.date = null; b.time = null; return render(); } if (b.date && b.time) { b.confirmed = true; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); } return; }
       case "cal-reschedule": { const b = state.booking[el.dataset.kind]; b.confirmed = false; b.skipped = false; return render(); }
       case "end-call":
         if (state.step === "psychologist") { clearTimers(); c.joined = false; c.ended = true; render(true); return window.scrollTo({ top: 0, behavior: "smooth" }); }

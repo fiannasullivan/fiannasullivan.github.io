@@ -30,6 +30,7 @@ Every change to the Applicant Prototype from my first self-test through the fina
 | 56 | The hiring manager's calendar ran Monday to Sunday | Weeks now run Sunday to Saturday on both hiring manager calendars; weekends still can't be picked | App | Yes, checked every open day sits under the right weekday |
 | 57 | Self-check: On the decision page the candidate's card filled the whole page under the question, and the "How we found Jordan" boxes were stacked | The card sits on the side and the boxes sit in a row | App | Yes, checked in the browser |
 | 58 | The applicant calendars still ran Monday to Sunday, so the two sides didn't match | Every calendar now runs Sunday to Saturday | App | Yes, checked every open day sits under the right weekday on both applicant calendars |
+| 59 | At the end of a month a calendar could open on a month with no days left to pick, and saved times could go out of date | Every calendar opens on the first month with an available day and can't go back before it. Today is never available. Saved times that have passed and weren't booked are removed | App | Yes, tested with the date set to Dec 31, Jan 29 and Dec 15, and coming back a week later |
 
 ## Round 2: changes after analyzing the sessions (Dec 16)
 
